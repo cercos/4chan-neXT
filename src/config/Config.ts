@@ -670,31 +670,6 @@ const Config = {
         'Remove audio from MP4 and WebM uploads in Quick Reply on boards that do not allow audio.',
         1
       ],
-      'Strip All Media Metadata': [
-        false,
-        'Strip metadata from all uploaded media in Quick Reply, regardless of type.',
-        1
-      ],
-      'Image Metadata': [
-        true,
-        'Strip metadata from image uploads in Quick Reply when "Strip All Media Metadata" is disabled.',
-        2
-      ],
-      'Video Metadata': [
-        true,
-        'Strip metadata from video uploads in Quick Reply when "Strip All Media Metadata" is disabled.',
-        2
-      ],
-      'Audio Metadata': [
-        false,
-        'Strip metadata from audio uploads in Quick Reply when "Strip All Media Metadata" is disabled.',
-        2
-      ],
-      'Other Metadata': [
-        false,
-        'Strip metadata from non-image/video/audio uploads in Quick Reply when "Strip All Media Metadata" is disabled and supported in-browser.',
-        2
-      ],
       'Comment Preview': [
         false,
         'Add a toggle below the Quick Reply comment box to switch between editing and a preview of how the post will render on the current board (greentext, quotes, [spoiler]/[code]/[math]/sjis when supported).',
