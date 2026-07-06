@@ -1,7 +1,7 @@
 {
   "name": "4chan-neXT",
-  "version": "1.2.4",
-  "manifest_version": 2,
+  "version": "1.2.5",
+  "manifest_version": 3,
   "description": "4chan-neXT is a script that adds various features to anonymous imageboards.",
   "icons": {
     "16": "icon16.png",
@@ -52,19 +52,15 @@
     }
   ],
   "background": {
-    "scripts": [
-      "eventPage.js"
-    ],
-    "persistent": false
+    "service_worker": "eventPage.js"
   },
   "homepage_url": "https://4chan-next.com",
-  "minimum_chrome_version": "90",
-  "applications": {
-    "gecko": {
-      "id": "4chan-x@4chan-x.net"
-    }
-  },
+  "minimum_chrome_version": "102",
   "permissions": [
+    "storage",
+    "scripting"
+  ],
+  "host_permissions": [
     "https://*.4chan.org/*",
     "https://*.4cdn.org/*",
     "https://erischan.org/*",
@@ -90,10 +86,9 @@
     "https://www.sportschan.org/*",
     "https://sushigirl.us/*",
     "https://www.sushigirl.us/*",
-    "https://tvch.moe/*",
-    "storage"
+    "https://tvch.moe/*"
   ],
-  "optional_permissions": [
+  "optional_host_permissions": [
     "*://*/"
   ]
 }
