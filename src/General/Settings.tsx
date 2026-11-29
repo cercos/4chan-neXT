@@ -40,7 +40,6 @@ import Index from './Index';
 import BoardConfig from './BoardConfig';
 import nextSettingsDiff from '../config/nextSettingsDiff.json';
 import { normalizeCaptchaStyle } from '../Posting/CaptchaStyles';
-import { CAPTCHA_LAYOUT_SAMPLE, type SampleTask } from './CaptchaLayoutSample';
 
 export type StyleVariant = 'sfw' | 'nsfw';
 
@@ -2670,42 +2669,20 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       ] as const;
       const styleGroup = $.el('span', { className: 'captcha-solver-choice' });
       const styleRadios: HTMLInputElement[] = [];
-      const preview = $.el('div', { className: 'captcha-layout-preview' }) as HTMLDivElement;
-      const sample = CAPTCHA_LAYOUT_SAMPLE;
-      const img = (src: string, cls = '') => `<img src="${src}" alt=""${cls ? ` class="${cls}"` : ''}>`;
-      const chipSrc = (t: SampleTask, i: number) => t.kind === 'strip' ? t.target! : t.items![sample.response[i]];
-      const total = sample.tasks.length;
-      const badge = '<span class="clp-badge"><svg viewBox="0 0 18 18"><circle cx="9" cy="9" r="7"/><path d="M5.6 9.3l2.2 2.2 4.6-4.8"/></svg>99%</span>';
-      const count = `<span class="clp-count">${total}/${total}</span>`;
-      const stackRows = sample.tasks.map((t, i) => `<div class="clp-row${t.kind === 'strip' ? ' strip' : ''}"><b>${i + 1}</b>${
-        t.kind === 'strip' ? img(t.target!, 'target') + img(t.pick!) : t.items!.map((src, k) => img(src, k === sample.response[i] ? 'picked' : '')).join('')}</div>`).join('');
-      const chips = (cls: string) => sample.tasks.map((t, i) => `<span class="clp-chip ${cls}">${img(chipSrc(t, i))}</span>`).join('');
-      const layouts: Record<string, string> = {
-        stack: `<div class="clp-col">${stackRows}</div>`,
-        classic: `<div class="clp-line center">${chips('big')}</div><div class="clp-line"><span class="clp-dim">Done.</span>${count}</div>`,
-        inline: `<div class="clp-line">${chips('small')}${badge}${count}</div>`,
-        dots: `<div class="clp-line">${badge}<span class="clp-dots">${sample.tasks.map(() => '<i></i>').join('')}</span>${count}</div>`,
-        invisible: `<div class="clp-note">No captcha and no Get Captcha button. It loads and solves when you post; the puzzle only shows up if the solver can\u2019t solve a step or isn\u2019t sure.</div><div class="clp-line center"><span class="clp-btn submit">${badge}</span></div>`,
-      };
-      const styleInfo = { list: preview, mark: (v: string) => {
-        preview.innerHTML = `<div class="clp-inner">${layouts[v] || layouts.stack}</div>`;
-        preview.title = (styleOptions.find(([k]) => k === v) || styleOptions[0])[2];
-      } };
-      for (const [value, text] of styleOptions) {
+      for (const [value, text, tip] of styleOptions) {
         const radio = $.el('input', { type: 'radio', name: 'Stacked TCaptcha Style', value }) as HTMLInputElement;
         $.on(radio, 'change', $.cb.value);
-        $.on(radio, 'change', () => { styleInfo.mark(radio.value); $.event('StackedCaptchaStyleChanged', null); });
+        $.on(radio, 'change', () => $.event('StackedCaptchaStyleChanged', null));
         styleRadios.push(radio);
-        const lbl = $.el('label');
+        const lbl = $.el('label', { title: tip });
         $.add(lbl, [radio, $.el('span', { textContent: text })]);
         $.add(styleGroup, lbl);
       }
-      $.add(styleRow, [$.el('span', { className: 'setting-title', textContent: 'Captcha Layout: ' }), styleGroup, styleInfo.list]);
+      $.add(styleRow, [$.el('span', { className: 'setting-title', textContent: 'Captcha Layout: ' }), styleGroup]);
       $.prepend(stackedSub, styleRow);
       $.get({ 'Stacked TCaptcha Style': Conf['Stacked TCaptcha Style'] }, (items: Record<string, any>) => {
         const v = normalizeCaptchaStyle(items['Stacked TCaptcha Style']);
         for (const r of styleRadios) { r.checked = r.value === v; }
-        styleInfo.mark(v);
       });
 
       const solverDescription = String(Config.main['Posting and Captchas']['Captcha Solver'][1]);
