@@ -39,6 +39,8 @@ import QuoteYou from '../Quotelinks/QuoteYou';
 import Index from './Index';
 import BoardConfig from './BoardConfig';
 import nextSettingsDiff from '../config/nextSettingsDiff.json';
+import { normalizeCaptchaStyle } from '../Posting/CaptchaStyles';
+import { CAPTCHA_LAYOUT_SAMPLE, type SampleTask } from './CaptchaLayoutSample';
 
 export type StyleVariant = 'sfw' | 'nsfw';
 
@@ -2599,7 +2601,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
         'Auto-load captcha',
         'Post on Captcha Completion',
         'Force Noscript Captcha',
-        'Captcha Grid',
+        'Enhanced Captcha',
         'Send Captchas for Training',
         'Pass Link',
       ];
@@ -2621,6 +2623,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
           'Comment Preview Catalog Behavior',
           'Show Comment Preview Header Icon',
           'Dogiri Timeline Size',
+          'Stacked TCaptcha Style',
           'Captcha Solver',
         ].includes(key),
       });
@@ -2632,14 +2635,78 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       $.on(rememberQRState, 'change', () => $.event('QRStateChanged', null));
     }
 
-    const stackedToggle = $('input[name="Captcha Grid"]', section) as HTMLInputElement | null;
-    const stackedRow = stackedToggle?.closest('div[data-name="Captcha Grid"]') as HTMLDivElement | null;
+    const stackedToggle = $('input[name="Enhanced Captcha"]', section) as HTMLInputElement | null;
+    const stackedRow = stackedToggle?.closest('div[data-name="Enhanced Captcha"]') as HTMLDivElement | null;
     if (stackedRow) {
       let stackedSub = $(':scope > .suboption-list', stackedRow) as HTMLElement | null;
       if (!stackedSub) {
         stackedSub = $.el('div', { className: 'suboption-list' });
         $.add(stackedRow, stackedSub);
       }
+
+      const optionList = (items: readonly (readonly [string, string, string])[]) => {
+        const list = $.el('div', { className: 'description captcha-style-list' });
+        for (const [value, name, text] of items) {
+          const item = $.el('div', { className: 'captcha-style-item' });
+          item.dataset.value = value;
+          $.add(item, [$.el('b', { textContent: name }), $.el('span', { textContent: text })]);
+          $.add(list, item);
+        }
+        const mark = (v: string) => { for (const it of list.children) { (it as HTMLElement).classList.toggle('on', (it as HTMLElement).dataset.value === v); } };
+        return { list, mark };
+      };
+
+      const styleDescription = String(Config.main['Posting and Captchas']['Stacked TCaptcha Style'][1]);
+      const styleRow = $.el('div') as HTMLDivElement;
+      styleRow.dataset.name = 'Stacked TCaptcha Style';
+      styleRow.dataset.settingTitle = 'Captcha Layout';
+      Settings.registerSettingDescription(styleRow, styleDescription);
+      const styleOptions = [
+        ['stack', 'Stack', 'answered steps shrink into rows above the next one'],
+        ['classic', 'Classic', 'picture chips in a row under the captcha'],
+        ['inline', 'Inline', 'small chips right next to Get Captcha'],
+        ['dots', 'Dots', 'dots fill in as you go, hover one for its picture'],
+        ['invisible', 'Invisible', 'hides the captcha and Get Captcha; solves when you post, puzzle only if needed'],
+      ] as const;
+      const styleGroup = $.el('span', { className: 'captcha-solver-choice' });
+      const styleRadios: HTMLInputElement[] = [];
+      const preview = $.el('div', { className: 'captcha-layout-preview' }) as HTMLDivElement;
+      const sample = CAPTCHA_LAYOUT_SAMPLE;
+      const img = (src: string, cls = '') => `<img src="${src}" alt=""${cls ? ` class="${cls}"` : ''}>`;
+      const chipSrc = (t: SampleTask, i: number) => t.kind === 'strip' ? t.target! : t.items![sample.response[i]];
+      const total = sample.tasks.length;
+      const badge = '<span class="clp-badge"><svg viewBox="0 0 18 18"><circle cx="9" cy="9" r="7"/><path d="M5.6 9.3l2.2 2.2 4.6-4.8"/></svg>99%</span>';
+      const count = `<span class="clp-count">${total}/${total}</span>`;
+      const stackRows = sample.tasks.map((t, i) => `<div class="clp-row${t.kind === 'strip' ? ' strip' : ''}"><b>${i + 1}</b>${
+        t.kind === 'strip' ? img(t.target!, 'target') + img(t.pick!) : t.items!.map((src, k) => img(src, k === sample.response[i] ? 'picked' : '')).join('')}</div>`).join('');
+      const chips = (cls: string) => sample.tasks.map((t, i) => `<span class="clp-chip ${cls}">${img(chipSrc(t, i))}</span>`).join('');
+      const layouts: Record<string, string> = {
+        stack: `<div class="clp-col">${stackRows}</div>`,
+        classic: `<div class="clp-line center">${chips('big')}</div><div class="clp-line"><span class="clp-dim">Done.</span>${count}</div>`,
+        inline: `<div class="clp-line">${chips('small')}${badge}${count}</div>`,
+        dots: `<div class="clp-line">${badge}<span class="clp-dots">${sample.tasks.map(() => '<i></i>').join('')}</span>${count}</div>`,
+        invisible: `<div class="clp-note">No captcha and no Get Captcha button. It loads and solves when you post; the puzzle only shows up if the solver can\u2019t solve a step or isn\u2019t sure.</div><div class="clp-line center"><span class="clp-btn submit">${badge}</span></div>`,
+      };
+      const styleInfo = { list: preview, mark: (v: string) => {
+        preview.innerHTML = `<div class="clp-inner">${layouts[v] || layouts.stack}</div>`;
+        preview.title = (styleOptions.find(([k]) => k === v) || styleOptions[0])[2];
+      } };
+      for (const [value, text] of styleOptions) {
+        const radio = $.el('input', { type: 'radio', name: 'Stacked TCaptcha Style', value }) as HTMLInputElement;
+        $.on(radio, 'change', $.cb.value);
+        $.on(radio, 'change', () => { styleInfo.mark(radio.value); $.event('StackedCaptchaStyleChanged', null); });
+        styleRadios.push(radio);
+        const lbl = $.el('label');
+        $.add(lbl, [radio, $.el('span', { textContent: text })]);
+        $.add(styleGroup, lbl);
+      }
+      $.add(styleRow, [$.el('span', { className: 'setting-title', textContent: 'Captcha Layout: ' }), styleGroup, styleInfo.list]);
+      $.prepend(stackedSub, styleRow);
+      $.get({ 'Stacked TCaptcha Style': Conf['Stacked TCaptcha Style'] }, (items: Record<string, any>) => {
+        const v = normalizeCaptchaStyle(items['Stacked TCaptcha Style']);
+        for (const r of styleRadios) { r.checked = r.value === v; }
+        styleInfo.mark(v);
+      });
 
       const solverDescription = String(Config.main['Posting and Captchas']['Captcha Solver'][1]);
       const solverRow = $.el('div') as HTMLDivElement;
@@ -2778,19 +2845,29 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       });
       const solverChoices: [string, string][] = [['off', 'Off'], ['cloud', 'Cloud'], ['browser', 'Browser']];
       if (extraSolver) { solverChoices.push([extraSolver.id, extraSolver.label]); }
+      const solverInfo = optionList([
+        ['off', 'Off', 'you pick every answer yourself'],
+        ['cloud', 'Cloud', 'solved on our server, nothing to install'],
+        ['browser', 'Browser', 'solved on your device: faster, no limits, needs the engine below'],
+        ...(extraSolver ? [[extraSolver.id, extraSolver.label, 'extra solver for testing']] as [string, string, string][] : []),
+      ]);
+      solverInfo.list.classList.add('single');
+      const markSolver = (v: string) => { solverInfo.mark(v); solverInfo.list.hidden = v === 'off'; };
       for (const [value, text] of solverChoices) {
         const radio = $.el('input', { type: 'radio', name: 'Captcha Solver', value }) as HTMLInputElement;
         $.on(radio, 'change', $.cb.value);
-        $.on(radio, 'change', () => showEngine(radio.value === 'browser'));
+        $.on(radio, 'change', () => { markSolver(radio.value); showEngine(radio.value === 'browser'); });
         solverRadios.push(radio);
         const lbl = $.el('label');
         $.add(lbl, [radio, $.el('span', { textContent: text })]);
         $.add(solverGroup, lbl);
       }
+      const solverStack = $.el('span', { className: 'captcha-choice-stack' });
+      const solverLine = $.el('span', { className: 'captcha-choice-line' });
+      $.add(solverLine, [$.el('span', { className: 'setting-title', textContent: 'Captcha Solver: ' }), solverGroup]);
+      $.add(solverStack, [solverLine, solverInfo.list]);
       $.add(solverRow, [
-        $.el('span', { className: 'setting-title', textContent: 'Captcha Solver: ' }),
-        solverGroup,
-        Settings.descriptionSpan(solverDescription),
+        solverStack,
         engineBox,
         modelBox,
       ]);
@@ -2800,7 +2877,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       const trainingToggle = $('input[name="Send Captchas for Training"]', section) as HTMLInputElement | null;
       if (trainingRow) { $.after(solverRow, trainingRow); }
       if (trainingRow && trainingToggle) {
-        const trainingBox = $.el('div', { className: 'captcha-engine-box ready', hidden: true }) as HTMLDivElement;
+        const trainingBox = $.el('div', { className: 'captcha-training-note', hidden: true }) as HTMLDivElement;
         const trainingText = $.el('span');
         $.add(trainingBox, trainingText);
         $.add(trainingRow, trainingBox);
@@ -2808,10 +2885,17 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
           try {
             const { waiting, sent } = await CaptchaTrainingLog.counts();
             trainingBox.hidden = waiting === 0 && sent === 0;
-            const parts = [];
-            if (sent) { parts.push(`${sent} captcha${sent === 1 ? '' : 's'} sent`); }
-            if (waiting) { parts.push(`${waiting} waiting to send`); }
-            trainingText.textContent = `${parts.join(', ')}.`;
+            const n = (x: number) => x.toLocaleString();
+            const plural = (x: number) => `captcha${x === 1 ? '' : 's'}`;
+            trainingText.replaceChildren();
+            if (!trainingToggle.checked) {
+              $.add(trainingText, sent ? [$.tn(`You sent ${n(sent)} ${plural(sent)} earlier. Thanks for helping!`)] : [$.tn(`${n(waiting)} ${plural(waiting)} saved, not sent while this is off.`)]);
+            } else if (!sent) {
+              $.add(trainingText, $.tn(`${n(waiting)} ${plural(waiting)} waiting to send, thanks for helping!`));
+            } else {
+              $.add(trainingText, [$.tn('\u2713 You\u2019ve helped train the solver with '), $.el('b', { textContent: n(sent) }), $.tn(` ${plural(sent)}`)]);
+              if (waiting) { $.add(trainingText, $.tn(` \u00b7 ${n(waiting)} waiting to send`)); }
+            }
           } catch (err: any) { // loose: any thrown value
             trainingBox.hidden = !trainingToggle.checked;
             trainingText.textContent = `Saved captchas unavailable: ${err?.message || err}`;
@@ -2835,6 +2919,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       $.get({ 'Captcha Solver': Conf['Captcha Solver'] }, (items: Record<string, any>) => {
         const v = solverChoices.some(([c]) => c === items['Captcha Solver']) ? items['Captcha Solver'] : 'off';
         for (const r of solverRadios) { r.checked = r.value === v; }
+        markSolver(v);
         showEngine(v === 'browser');
       });
     }
@@ -8172,7 +8257,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
   },
 
   optionForKey(key: string, keysByOption: Record<string, string[]>) {
-    if (key === 'Stacked TCaptcha') key = 'Captcha Grid';
+    if (key === 'Stacked TCaptcha' || key === 'Captcha Grid') key = 'Enhanced Captcha';
     for (const name in keysByOption) {
       if (keysByOption[name].includes(key)) return name;
     }
@@ -8614,8 +8699,9 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       set('fxtMaxReplies', data['Resolve Tweet Replies'] ? (data['Resolve all Tweet Replies'] ? 100 : 1) : 0);
       set('fxtLang', data['Translate non-English Tweets to English'] ? 'en' : '');
     }
-    if (data['Captcha Grid'] === undefined && data['Stacked TCaptcha'] !== undefined) {
-      set('Captcha Grid', data['Stacked TCaptcha']);
+    if (data['Enhanced Captcha'] === undefined) {
+      const legacyGrid = data['Captcha Grid'] ?? data['Stacked TCaptcha'];
+      if (legacyGrid !== undefined) { set('Enhanced Captcha', legacyGrid); }
     }
     // Seed SFW/NSFW siblings from each legacy styling value, once. Idempotent:
     // skipped per-key as soon as a sibling already exists.

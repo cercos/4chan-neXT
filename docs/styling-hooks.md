@@ -292,8 +292,8 @@ edited carries `.editing` (outlined with `--xt-text-color`).
 
 ## 10. Stacked captcha chips
 
-With `Stacked TCaptcha` on, `#qr` carries `fourchanx-captcha-style-<value>` for the
-chosen style (`classic`, `inline`, `dots`). The chips container is always
+With `Enhanced Captcha` on, `#qr` carries `fourchanx-captcha-style-<value>` for the
+chosen layout (`stack`, `classic`, `inline`, `dots`, `invisible`). The chips container is always
 `.fourchanx-captcha-crumbs` and each chip or dot is a `.fourchanx-captcha-crumb`
 button, so custom CSS can restyle or re-align them:
 

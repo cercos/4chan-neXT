@@ -1596,6 +1596,137 @@ div[data-checked="false"] > .suboption-list {
   font-size: .9em;
   opacity: .6;
 }
+#xt-settings-overlay div[data-name="Stacked TCaptcha Style"] {
+  position: relative;
+  margin-bottom: 14px;
+}
+#xt-settings-overlay .settings-captcha-box div[data-name="Captcha Solver"] {
+  margin-top: 12px;
+}
+#xt-settings-overlay .captcha-layout-preview {
+  box-sizing: border-box;
+  width: 300px;
+  height: 150px;
+  margin: 6px 0 4px 1.55em;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(128, 128, 128, .35);
+  border-radius: 4px;
+  font-size: 12px;
+  overflow: hidden;
+}
+@media (min-width: 1100px) {
+  #xt-settings-overlay .settings-captcha-box { padding-right: 320px; position: relative; }
+  #xt-settings-overlay .captcha-layout-preview { position: absolute; top: -4px; right: -320px; margin: 0; }
+}
+.captcha-layout-preview .clp-inner { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.captcha-layout-preview img { display: block; }
+.captcha-layout-preview .clp-line { display: flex; align-items: center; gap: 4px; }
+.captcha-layout-preview .clp-line.center { justify-content: center; }
+.captcha-layout-preview .clp-col { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.captcha-layout-preview .clp-row { display: flex; align-items: center; gap: 3px; padding: 2px 6px 2px 3px; border: 1px solid rgba(128, 128, 128, .35); border-radius: 3px; }
+.captcha-layout-preview .clp-row b { min-width: 1.2em; text-align: center; font-size: 10px; opacity: .6; }
+.captcha-layout-preview .clp-row img { width: 30px; height: 30px; border-radius: 2px; opacity: .35; }
+.captcha-layout-preview .clp-row img.picked { opacity: 1; outline: 2px solid var(--xt-variant-accent, #2c9c47); outline-offset: -1px; }
+.captcha-layout-preview .clp-row.strip img { height: 34px; width: auto; opacity: 1; }
+.captcha-layout-preview .clp-row.strip img.target { width: 34px; margin-right: 2px; }
+.captcha-layout-preview .clp-chip { display: inline-flex; overflow: hidden; border: 1px solid currentColor; border-radius: 3px; opacity: .8; }
+.captcha-layout-preview .clp-chip img { object-fit: cover; }
+.captcha-layout-preview .clp-chip.big img { width: 38px; height: 38px; }
+.captcha-layout-preview .clp-chip.small img { width: 22px; height: 22px; }
+.captcha-layout-preview .clp-btn { padding: 2px 8px; border: 1px solid rgba(128, 128, 128, .55); border-radius: 4px; background: rgba(128, 128, 128, .15); white-space: nowrap; }
+.captcha-layout-preview .clp-btn.submit { min-width: 80px; display: inline-flex; justify-content: center; padding: 4px 12px; }
+.captcha-layout-preview .clp-dim { opacity: .65; }
+.captcha-layout-preview .clp-count { margin-left: auto; padding-left: 8px; font-weight: bold; }
+.captcha-layout-preview .clp-badge { display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; font-weight: bold; font-size: 11px; }
+.captcha-layout-preview .clp-btn .clp-badge { margin-left: 0; }
+.captcha-layout-preview .clp-badge svg { width: 14px; height: 14px; fill: none; stroke: var(--xt-variant-accent, #2c9c47); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.captcha-layout-preview .clp-dots { display: inline-flex; gap: 5px; margin-left: auto; }
+.captcha-layout-preview .clp-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--xt-variant-accent, #2c9c47); }
+.captcha-layout-preview .clp-dots + .clp-count { margin-left: 6px; }
+.captcha-layout-preview .clp-note { line-height: 1.4; opacity: .85; text-align: center; }
+#xt-settings-overlay .captcha-training-note:not([hidden]) {
+  display: flex;
+  justify-content: center;
+  margin: 8px 0 6px;
+}
+#xt-settings-overlay .captcha-training-note > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--xt-variant-accent, #2c9c47) 55%, transparent);
+  background: color-mix(in srgb, var(--xt-variant-accent, #2c9c47) 16%, transparent);
+  font-size: 0.95em;
+}
+#xt-settings-overlay .captcha-training-note b {
+  color: var(--xt-variant-accent, #2c9c47);
+  font-size: 1.1em;
+}
+#xt-settings-overlay .captcha-style-list,
+#xt-settings-overlay .settings-captcha-box .description.captcha-style-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: 12px;
+  row-gap: 2px;
+  margin: 4px 0 6px 1.55em;
+  font-size: 0.9em;
+  opacity: 1;
+}
+#xt-settings-overlay .captcha-style-item {
+  display: contents;
+}
+#xt-settings-overlay .captcha-style-item > b {
+  font-weight: bold;
+  white-space: nowrap;
+  opacity: 0.75;
+}
+#xt-settings-overlay .captcha-style-item > span {
+  opacity: 0.7;
+}
+#xt-settings-overlay .captcha-style-item.on > b {
+  opacity: 1;
+  color: var(--xt-variant-accent, #2c9c47);
+}
+#xt-settings-overlay .captcha-choice-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+#xt-settings-overlay .captcha-choice-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  vertical-align: top;
+  gap: 5px;
+}
+#xt-settings-overlay .settings-captcha-box .captcha-choice-stack .description.captcha-style-list.single {
+  display: block;
+  align-self: stretch;
+  white-space: nowrap;
+  margin: 0;
+  padding: 2px 10px;
+  text-align: center;
+  font-size: 0.88em;
+  font-style: italic;
+  opacity: 0.75;
+}
+#xt-settings-overlay .captcha-style-list[hidden] {
+  display: none !important;
+}
+#xt-settings-overlay .captcha-style-list.single .captcha-style-item:not(.on),
+#xt-settings-overlay .captcha-style-list.single .captcha-style-item > b {
+  display: none;
+}
+#xt-settings-overlay .captcha-style-item.on > b::before {
+  content: "\25B8 ";
+}
+#xt-settings-overlay .captcha-style-item.on > span {
+  opacity: 1;
+}
 #xt-settings-overlay .settings-captcha-box div[data-name="Captcha Solver"] > .description {
   margin-left: 0;
 }
@@ -6416,6 +6547,24 @@ input.field.tripped:not(:hover):not(:focus) {
 }
 #qr.captcha-t .fourchanx-captcha-status-icon.state-idle {
   color: #6f7c8f;
+}
+#qr.captcha-t .tcaptcha-image[data-key] {
+  position: relative;
+}
+#qr.captcha-t .tcaptcha-image[data-key]::after {
+  content: attr(data-key);
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: rgba(20, 28, 40, .72);
+  color: #fff;
+  font: 700 10px/15px system-ui, sans-serif;
+  text-align: center;
+  pointer-events: none;
 }
 #qr.captcha-t #t-task:has(> .captcha-solving) {
   position: relative;

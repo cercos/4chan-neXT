@@ -57,14 +57,16 @@ export function rgbaToChw(rgba: ArrayLike<number>, w: number, h: number): Float3
   return out;
 }
 
-export interface ModelInfo { version: number; format: number; sizeMB?: number; label?: string }
+export interface ModelInfo { version: number; format: number; sizeMB?: number; label?: string; run?: number; runName?: string }
 
 export function modelUpdateAvailable(latest: ModelInfo, installed: ModelInfo | null): boolean {
   return !installed || latest.version !== installed.version;
 }
 
 export function modelLabel(info: ModelInfo): string {
-  return info.label || String(info.version);
+  const base = info.label || String(info.version);
+  if (!info.run) { return base; }
+  return `${base} (#${info.run}${info.runName ? ` ${info.runName}` : ''})`;
 }
 
 export function parseModelInfo(value: any): ModelInfo | null { // loose: untrusted JSON
@@ -74,5 +76,12 @@ export function parseModelInfo(value: any): ModelInfo | null { // loose: untrust
   if (!Number.isFinite(version) || !Number.isFinite(format)) { return null; }
   const sizeMB = +value.sizeMB;
   const label = typeof value.label === 'string' && /^[0-9]+(\.[0-9]+){0,3}$/.test(value.label) ? value.label : null;
-  return { version, format, ...(Number.isFinite(sizeMB) ? { sizeMB } : {}), ...(label ? { label } : {}) };
+  const run = Number.isInteger(value.run) && value.run > 0 && value.run < 1e6 ? value.run : null;
+  const runName = run && typeof value.runName === 'string'
+    ? value.runName.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, 40)
+    : '';
+  return {
+    version, format, ...(Number.isFinite(sizeMB) ? { sizeMB } : {}), ...(label ? { label } : {}),
+    ...(run ? { run } : {}), ...(runName ? { runName } : {}),
+  };
 }

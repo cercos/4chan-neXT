@@ -764,13 +764,18 @@ const Config = {
         false,
         'Use the non-Javascript fallback captcha even if Javascript is enabled.'
       ],
-      'Captcha Grid': [
+      'Enhanced Captcha': [
         false,
-        'Show the captcha as a grid of tiles in Quick Reply. Keys: arrows or 1-9 and Enter pick, Backspace goes back.'
+        'Replaces 4chan\'s captcha in Quick Reply with neXT\'s: a tile picker you can use with the keyboard (arrows or 1-9 and Enter pick, Backspace goes back), plus the layouts and the solver below.'
+      ],
+      'Stacked TCaptcha Style': [
+        'stack',
+        'How the captcha grid shows your answers. Click any answer to change it; steps the solver left for you show as a dashed ?.',
+        2
       ],
       'Captcha Solver': [
         'off',
-        'EXPERIMENTAL. Fills in answers for you to check. Cloud solves on a server. Browser solves on your device: usually faster, no limits, and works even if the server is slow or down, but needs the engine installed first.',
+        'Fills in captcha answers for you to check before posting.',
         1
       ],
       'Send Captchas for Training': [

@@ -3236,6 +3236,13 @@ var QR = {
       if (!captcha) {
         const focus = !QR.cooldown.auto || (d.activeElement === QR.nodes.status);
         if (QR.captcha === Captcha.t) {
+          if (!err) {
+            QR.cleanNotifications();
+            QR.cooldown.auto = false;
+            (QR.captcha as any).requestForSubmit(focus);
+            QR.status();
+            return;
+          }
           err = 'Solve the captcha to post.';
           (QR.captcha as any).requestForSubmit(focus);
         } else {
@@ -3391,6 +3398,7 @@ var QR = {
             (QR.captcha as any).setState?.('failed');
           } else if (/expired/i.test(err.textContent)) {
             err = 'This CAPTCHA is no longer valid because it has expired.';
+            if ((QR.captcha === Captcha.t) && (QR.captcha as any).currentStyle?.() === 'invisible') { err = ''; }
             (QR.captcha as any).setState?.('expired');
             if (QR.captcha === Captcha.t) {
               (QR.captcha as any).challengeExpiresAt = 0;
@@ -3432,7 +3440,7 @@ var QR = {
       }
       QR.captcha.setup(QR.cooldown.auto && [QR.nodes.status, d.body].includes(d.activeElement as HTMLElement));
       QR.status();
-      QR.error(err);
+      if (err) { QR.error(err); }
       return;
     }
 

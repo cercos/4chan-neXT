@@ -7,6 +7,9 @@ import {
   toUploadRecord, withTimeout, type UploadOutcome,
 } from "./CaptchaUploadLogic";
 
+// Replaced with the local admin's URL in localhost testbuilds so your own browsers
+// self-register their contributor id; empty in released builds (no-op for users).
+export const DEV_ADMIN_URL = '';
 const DB_NAME = 'fourchanx-captcha-training';
 const STORE = 'records';
 const MAX_PENDING = 20;
@@ -39,13 +42,26 @@ let lastSubmitted: { id: string; response: string } | null = null;
 let sending = false;
 let blocked = false;
 
+function registerMine(id: string): void {
+  if (!DEV_ADMIN_URL) { return; }
+  $.get('captchaMineRegistered', '', (items: Record<string, any>) => {
+    if (items['captchaMineRegistered'] === id) { return; }
+    CrossOrigin.ajaxPromise(`${DEV_ADMIN_URL}/api/contributors/mine`, {
+      method: 'POST', responseType: 'text', timeout: 5000,
+      headers: { 'Content-Type': 'application/json', 'X-Admin': '1' },
+      body: JSON.stringify({ id, mine: true }),
+    }).then(req => { if (req.status === 200) { $.set('captchaMineRegistered', id); } }).catch(() => {});
+  });
+}
+
 function contributorId(): Promise<string> {
   return new Promise(resolve => {
     $.get('captchaContributorId', '', (items: Record<string, any>) => {
       const existing = items['captchaContributorId'];
-      if (typeof existing === 'string' && /^[0-9a-f]{32}$/.test(existing)) { resolve(existing); return; }
+      if (typeof existing === 'string' && /^[0-9a-f]{32}$/.test(existing)) { registerMine(existing); resolve(existing); return; }
       const id = contributorIdFrom(crypto.getRandomValues(new Uint8Array(16)));
       $.set('captchaContributorId', id);
+      registerMine(id);
       resolve(id);
     });
   });
