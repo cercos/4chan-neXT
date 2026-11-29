@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         4chan-neXT (beta)
-// @version      1.2.7.5.20261128203833
+// @version      1.2.7.5.20261128215018
 // @minGMVer     1.14
 // @minFFVer     78
 // @namespace    4chan-neXT-beta
@@ -5895,7 +5895,8 @@ current-archive-text:"Archive"]
 			}
 		},
 		currentStyle() {
-			return normalizeCaptchaStyle(Conf['Stacked TCaptcha Style']);
+			const style = normalizeCaptchaStyle(Conf['Stacked TCaptcha Style']);
+			return style === 'invisible' && $('#qr')?.hasAttribute('data-captcha-keep-visible') ? 'stack' : style;
 		},
 		ensureCrumbsNode() {
 			const container = this.nodes?.container;
@@ -6241,6 +6242,10 @@ current-archive-text:"Archive"]
 			}
 			root.classList.toggle('fourchanx-stacked-captcha', enabled);
 			applyCaptchaStyleClass(root, enabled ? this.currentStyle() : null);
+			if (enabled)
+				root.dataset.captchaLayout = normalizeCaptchaStyle(Conf['Stacked TCaptcha Style']);
+			else
+				delete root.dataset.captchaLayout;
 			if (TCaptcha.node) {
 				if (enabled) {
 					TCaptcha.node.style.height = 'auto';
@@ -35798,7 +35803,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
 				const solverChoices = [['off', 'Off'], ['cloud', 'Cloud'], ['browser', 'Browser']];
 				const solverInfo = optionList([
 					['off', 'Off', 'you pick every answer yourself'],
-					['cloud', 'Cloud', 'solved on our server, nothing to install'],
+					['cloud', 'Cloud', 'our smartest model, runs on our server, nothing to install'],
 					['browser', 'Browser', 'solved on your device: faster, no limits, needs the engine below'],
 					...([]),
 				]);

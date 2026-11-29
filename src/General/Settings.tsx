@@ -2824,7 +2824,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       if (extraSolver) { solverChoices.push([extraSolver.id, extraSolver.label]); }
       const solverInfo = optionList([
         ['off', 'Off', 'you pick every answer yourself'],
-        ['cloud', 'Cloud', 'solved on our server, nothing to install'],
+        ['cloud', 'Cloud', 'our smartest model, runs on our server, nothing to install'],
         ['browser', 'Browser', 'solved on your device: faster, no limits, needs the engine below'],
         ...(extraSolver ? [[extraSolver.id, extraSolver.label, 'extra solver for testing']] as [string, string, string][] : []),
       ]);

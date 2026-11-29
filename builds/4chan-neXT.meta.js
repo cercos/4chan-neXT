@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         4chan-neXT (beta)
-// @version      1.2.7.5.20261128203833
+// @version      1.2.7.5.20261128215018
 // @minGMVer     1.14
 // @minFFVer     78
 // @namespace    4chan-neXT-beta

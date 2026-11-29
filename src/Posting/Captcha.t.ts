@@ -1233,7 +1233,8 @@ const CaptchaT = {
   },
 
   currentStyle(): CaptchaStyle {
-    return normalizeCaptchaStyle(Conf['Stacked TCaptcha Style']);
+    const style = normalizeCaptchaStyle(Conf['Stacked TCaptcha Style']);
+    return style === 'invisible' && $('#qr')?.hasAttribute('data-captcha-keep-visible') ? 'stack' : style;
   },
 
   ensureCrumbsNode() {
@@ -1550,6 +1551,8 @@ const CaptchaT = {
     if (!root) { return; }
     root.classList.toggle('fourchanx-stacked-captcha', enabled);
     applyCaptchaStyleClass(root, enabled ? this.currentStyle() : null);
+    if (enabled) root.dataset.captchaLayout = normalizeCaptchaStyle(Conf['Stacked TCaptcha Style']);
+    else delete root.dataset.captchaLayout;
     if (TCaptcha.node) {
       if (enabled) {
         TCaptcha.node.style.height = 'auto';
