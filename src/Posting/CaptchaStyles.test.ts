@@ -4,6 +4,7 @@ import {
   CAPTCHA_STYLE_VALUES,
   applyCaptchaStyleClass,
   captchaNarration,
+  effectiveCaptchaStyle,
   crumbPlan,
   invisibleReveal,
   isStripTask,
@@ -137,5 +138,17 @@ describe('invisible style', () => {
     expect(invisibleReveal('invisible', true, true)).toBe(false);
     expect(invisibleReveal('invisible', false, false)).toBe(false);
     expect(invisibleReveal('stack', false, true)).toBe(false);
+  });
+});
+
+describe('effectiveCaptchaStyle', () => {
+  it('shows invisible as stack when no solver is on', () => {
+    expect(effectiveCaptchaStyle('invisible', false)).toBe('stack');
+  });
+  it('keeps invisible when a solver is on', () => {
+    expect(effectiveCaptchaStyle('invisible', true)).toBe('invisible');
+  });
+  it('leaves other layouts alone', () => {
+    expect(effectiveCaptchaStyle('dots', false)).toBe('dots');
   });
 });

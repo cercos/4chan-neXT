@@ -707,17 +707,17 @@ const Config = {
       ],
       'Dogiri Oversize Render Warning': [
         true,
-        'Ask for confirmation before rendering in Dōgiri when the estimated file size is over the board limit.',
+        'Ask for confirmation before rendering in Dōgiri when the estimated file size is over the board limit or Fit to board would look poor.',
         2
       ],
       'Dogiri Filmstrip': [
         true,
-        'Show frames from the video behind the Dōgiri timeline.',
+        'Show frames from the video on the Dōgiri Source and Output tracks.',
         2
       ],
       'Dogiri Timeline Size': [
         'small',
-        'Size of the Dōgiri timeline and its frame thumbnails.',
+        'Size of the Dōgiri Source and Output tracks and their frame thumbnails.',
         2
       ],
       'Dogiri Autosave': [

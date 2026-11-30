@@ -8,6 +8,10 @@ export function normalizeCaptchaStyle(value: unknown): CaptchaStyle {
   return CAPTCHA_STYLE_VALUES.includes(value as CaptchaStyle) ? value as CaptchaStyle : DEFAULT_CAPTCHA_STYLE;
 }
 
+export function effectiveCaptchaStyle(style: CaptchaStyle, solverOn: boolean): CaptchaStyle {
+  return style === 'invisible' && !solverOn ? 'stack' : style;
+}
+
 export function applyCaptchaStyleClass(root: Element, style: CaptchaStyle | null): void {
   for (const name of CAPTCHA_STYLE_VALUES) {
     root.classList.toggle(`fourchanx-captcha-style-${name}`, style === name);

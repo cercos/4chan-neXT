@@ -1768,7 +1768,11 @@ div[data-checked="false"] > .suboption-list {
   border-radius: 3px;
   line-height: 20px;
 }
-.captcha-solver-choice > label:hover span {
+.captcha-solver-choice > label.disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+.captcha-solver-choice > label:not(.disabled):hover span {
   background: rgba(128, 128, 128, .15);
 }
 .captcha-solver-choice > label:has(input:checked) span {
@@ -7686,13 +7690,16 @@ div.post {
 }
 /* Dogiri */
 #dogiri {
+  --dogiri-accent: var(--xt-dogiri-accent, var(--xt-header-link, #6a5acd));
+  --dogiri-accent-alt: var(--xt-dogiri-accent-alt, var(--xt-quote-color, #3fbfae));
   position: fixed;
   inset: 0;
   z-index: 2147483600;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
+  overflow-y: auto;
   background: rgba(0, 0, 0, 0.85);
   color: var(--xt-text-color, inherit);
   font-size: 13px;
@@ -7702,8 +7709,9 @@ div.post {
   z-index: 2147483601;
 }
 #dogiri .dogiri-header,
+#dogiri #dogiri-restore,
 #dogiri .dogiri-body {
-  width: min(var(--dogiri-width, 900px), 96vw);
+  width: min(var(--dogiri-width, 1120px), 96vw);
   box-sizing: border-box;
 }
 #dogiri-resize {
@@ -7718,7 +7726,7 @@ div.post {
 }
 #dogiri-resize:hover,
 #dogiri-resize:active {
-  background: linear-gradient(to right, transparent 3px, color-mix(in srgb, var(--xt-dogiri-accent, #6a5acd) 60%, transparent) 3px 7px, transparent 7px);
+  background: linear-gradient(to right, transparent 3px, color-mix(in srgb, var(--dogiri-accent) 60%, transparent) 3px 7px, transparent 7px);
 }
 .dogiri-header {
   display: flex;
@@ -7733,11 +7741,6 @@ div.post {
 .dogiri-title {
   font-weight: bold;
 }
-#dogiri-wip {
-  font-weight: normal;
-  font-size: 0.85em;
-  opacity: 0.6;
-}
 #dogiri-filename {
   flex: 1;
   overflow: hidden;
@@ -7749,6 +7752,27 @@ div.post {
   opacity: 0.8;
   font-variant-numeric: tabular-nums;
 }
+#dogiri-restore {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  background: color-mix(in srgb, var(--dogiri-accent) 14%, var(--xt-dialog-bg, var(--xt-background, #1e1e23)));
+  border: 1px solid var(--xt-border, #34343c);
+  border-bottom: 0;
+  font-size: 0.92em;
+}
+#dogiri-restore[hidden] {
+  display: none;
+}
+#dogiri-restore-text {
+  flex: 1;
+}
+#dogiri-restore-dismiss {
+  text-decoration: none;
+  color: inherit;
+  padding: 0 4px;
+}
 #dogiri-close {
   text-decoration: none;
   color: inherit;
@@ -7757,8 +7781,7 @@ div.post {
 .dogiri-body {
   position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   padding: 10px;
   background: var(--xt-dialog-bg, var(--xt-background, #17171b));
   border: 1px solid var(--xt-border, #34343c);
@@ -7774,7 +7797,7 @@ div.post {
   gap: 8px;
   padding: 10px;
   background: var(--xt-dialog-bg, var(--xt-background, #1e1e23));
-  border: 1px solid var(--xt-dogiri-accent, #6a5acd);
+  border: 1px solid var(--dogiri-accent);
   border-radius: 4px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
   z-index: 5;
@@ -7801,10 +7824,223 @@ div.post {
   gap: 8px;
   justify-content: flex-end;
 }
-#dogiri-export-menu {
+#dogiri-tabs {
+  display: flex;
+}
+#dogiri-tabs .dogiri-tab {
+  flex: 1;
+  text-align: center;
+  padding: 5px 4px;
+  text-decoration: none;
+  color: inherit;
+  border-bottom: 2px solid var(--xt-border, #34343c);
+  opacity: 0.75;
+  cursor: pointer;
+}
+#dogiri-tabs .dogiri-tab:hover {
+  opacity: 1;
+}
+#dogiri-tabs .dogiri-tab.active {
+  border-bottom-color: var(--dogiri-accent);
+  opacity: 1;
+  font-weight: bold;
+}
+.dogiri-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dogiri-pane[hidden],
+#dogiri-caption-fields[hidden],
+#dogiri-caption-empty[hidden],
+#dogiri-clip-times[hidden] {
+  display: none;
+}
+.dogiri-pane-split {
+  padding-top: 10px;
+  border-top: 1px solid var(--xt-border, #34343c);
+}
+#dogiri-caption-empty {
+  opacity: 0.7;
+}
+#dogiri-caption-text {
+  width: 100%;
+  box-sizing: border-box;
+}
+.dogiri-time-field,
+#dogiri-clip-times input {
+  width: 58px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#dogiri-clip-times {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.dogiri-caption-row-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dogiri-track {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+.dogiri-track > #dogiri-timeline,
+.dogiri-track > #dogiri-caption-lane {
+  flex: 1;
+  min-width: 0;
+}
+.dogiri-track-label {
+  flex: 0 0 26px;
+  display: flex;
+  align-items: center;
+}
+#dogiri-range-row {
+  align-items: center;
+  gap: 6px;
+}
+#dogiri-range-times {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+#dogiri-output-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: calc(var(--dogiri-timeline-height, 62px) - 6px);
+  background: var(--xt-background, #1b1b21);
+  border: 1px solid var(--xt-border, #2c2c34);
+  border-radius: 3px;
+  touch-action: none;
+}
+#dogiri-output-strip {
   position: absolute;
-  right: 10px;
-  bottom: 46px;
+  top: 17px;
+  left: 0;
+  width: 100%;
+  height: calc(100% - 20px);
+  pointer-events: none;
+}
+#dogiri-output-scrub {
+  position: absolute;
+  top: 0;
+  width: 16px;
+  height: 14px;
+  margin-left: -8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--xt-background, #26262e);
+  border: 1px solid var(--xt-dogiri-playhead, #e33);
+  border-radius: 3px 3px 2px 2px;
+  color: var(--xt-dogiri-playhead, #e33);
+  font-size: 8px;
+  line-height: 1;
+  cursor: grab;
+  user-select: none;
+  z-index: 2;
+}
+.dogiri-piece {
+  position: absolute;
+  top: 17px;
+  bottom: 3px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 10px;
+  white-space: nowrap;
+  align-items: flex-start;
+  justify-content: flex-start;
+  background: color-mix(in srgb, var(--dogiri-accent) 12%, transparent);
+  border: 2px solid var(--dogiri-accent);
+  border-radius: 3px;
+  cursor: grab;
+}
+.dogiri-piece.alt {
+  background: color-mix(in srgb, var(--dogiri-accent-alt) 12%, transparent);
+  border-color: var(--dogiri-accent-alt);
+}
+.dogiri-piece-num {
+  padding: 0 3px;
+  border-radius: 0 0 3px 0;
+  background: var(--dogiri-accent);
+  color: var(--xt-dogiri-accent-text, var(--xt-background, #fff));
+  line-height: 13px;
+}
+.dogiri-piece.alt .dogiri-piece-num {
+  background: var(--dogiri-accent-alt);
+}
+.dogiri-piece.selected {
+  outline: 2px solid var(--xt-text-color, currentColor);
+  outline-offset: 1px;
+}
+.dogiri-piece.dragging {
+  opacity: 0.5;
+}
+.dogiri-piece-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: ew-resize;
+}
+.dogiri-piece-handle[data-edge="start"] {
+  left: 0;
+}
+.dogiri-piece-handle[data-edge="end"] {
+  right: 0;
+}
+#dogiri-insert-marker {
+  position: absolute;
+  top: 14px;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1px;
+  background: var(--xt-text-color, #fff);
+  pointer-events: none;
+}
+#dogiri-insert-marker[hidden],
+#dogiri-output-hint[hidden],
+#dogiri-piece-fields[hidden],
+#dogiri-piece-empty[hidden] {
+  display: none;
+}
+#dogiri-output-playhead {
+  position: absolute;
+  top: 14px;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #e04848;
+  pointer-events: none;
+}
+#dogiri-output-hint {
+  position: absolute;
+  inset: 14px 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  opacity: 0.7;
+  pointer-events: none;
+}
+#dogiri-piece-empty {
+  opacity: 0.7;
+}
+#dogiri .dogiri-track-add {
+  padding: 0 7px;
+  font-size: 13px;
+  line-height: 18px;
+  border-color: var(--dogiri-accent);
+}
+#dogiri-settings-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -7813,9 +8049,9 @@ div.post {
   border: 1px solid var(--xt-border, #3a3a44);
   border-radius: 4px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
-  z-index: 2;
+  z-index: 4;
 }
-#dogiri-export-menu[hidden] {
+#dogiri-settings-menu[hidden] {
   display: none;
 }
 .dogiri-menu-row {
@@ -7828,42 +8064,177 @@ div.post {
 .dogiri-menu-row[hidden] {
   display: none;
 }
-#dogiri-fit-target {
-  width: 70px;
-}
 .dogiri-button[hidden] {
   display: none;
 }
-#dogiri-export-group {
-  display: inline-flex;
-}
-#dogiri-export-group[hidden] {
-  display: none;
-}
-#dogiri-export-group #dogiri-export {
-  border-radius: 3px 0 0 3px;
-}
-#dogiri-export-arrow {
-  border-radius: 0 3px 3px 0;
-  border-left: 0;
-  padding: 3px 5px;
-}
-#dogiri-export-target-menu {
-  position: absolute;
-  right: 10px;
-  bottom: 46px;
+.dogiri-main {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 6px;
-  background: var(--xt-dialog-bg, var(--xt-background, #1e1e23));
-  border: 1px solid var(--xt-border, #3a3a44);
-  border-radius: 4px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
-  z-index: 2;
+  gap: 8px;
 }
-#dogiri-export-target-menu[hidden] {
+#dogiri-output-panel {
+  flex: 0 0 292px;
+  width: 292px;
+  min-width: 292px;
+  max-width: 292px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-left: 10px;
+  border-left: 1px solid var(--xt-border, #34343c);
+  font-variant-numeric: tabular-nums;
+}
+#dogiri.dogiri-narrow .dogiri-body {
+  flex-direction: column;
+}
+#dogiri.dogiri-narrow #dogiri-output-panel {
+  flex: none;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  padding: 10px 0 0;
+  border-left: 0;
+  border-top: 1px solid var(--xt-border, #34343c);
+}
+.dogiri-panel-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dogiri-panel-wide {
+  text-align: center;
+  padding: 6px 9px;
+}
+.dogiri-panel-row[hidden] {
   display: none;
+}
+.dogiri-panel-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dogiri-panel-row > span:first-child {
+  min-width: 52px;
+  opacity: 0.8;
+}
+#dogiri-fit-target {
+  width: 64px;
+}
+.dogiri-panel-summary {
+  opacity: 0.85;
+}
+.dogiri-panel-summary.dogiri-over-limit {
+  color: var(--xt-dogiri-warning, #e0a040);
+  opacity: 1;
+}
+#dogiri-fit-advice {
+  font-size: 0.92em;
+  padding: 4px 6px;
+  border-radius: 3px;
+  border-left: 3px solid var(--xt-dogiri-warning, #e0a040);
+  background: color-mix(in srgb, var(--xt-dogiri-warning, #e0a040) 12%, transparent);
+}
+#dogiri-fit-advice.dogiri-advice-poor {
+  border-left-color: var(--xt-dogiri-danger, #e05555);
+  background: color-mix(in srgb, var(--xt-dogiri-danger, #e05555) 14%, transparent);
+}
+#dogiri-fit-advice[hidden] {
+  display: none;
+}
+.dogiri-seg {
+  display: inline-flex;
+}
+.dogiri-seg > .dogiri-button {
+  border-radius: 0;
+  margin-left: -1px;
+}
+.dogiri-seg > .dogiri-button:first-child {
+  border-radius: 3px 0 0 3px;
+  margin-left: 0;
+}
+.dogiri-seg > .dogiri-button:last-child {
+  border-radius: 0 3px 3px 0;
+}
+.dogiri-panel-buttons {
+  display: flex;
+  gap: 6px;
+}
+.dogiri-panel-buttons > .dogiri-button {
+  flex: 1;
+  text-align: center;
+}
+#dogiri-output-panel.dogiri-busy #dogiri-process,
+#dogiri-output-panel.dogiri-busy #dogiri-send-qr,
+#dogiri-output-panel.dogiri-busy #dogiri-save-file,
+#dogiri-output-panel.dogiri-busy #dogiri-preview,
+#dogiri-output-panel #dogiri-send-qr.disabled,
+#dogiri-output-panel #dogiri-save-file.disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+#dogiri-fit-row[hidden],
+#dogiri-preview[hidden] {
+  display: none;
+}
+#dogiri-result-section {
+  padding-top: 10px;
+  border-top: 1px solid var(--xt-border, #34343c);
+}
+#dogiri-result.dogiri-result-fits {
+  color: var(--xt-dogiri-ok, #5cb85c);
+}
+#dogiri-result.dogiri-result-over {
+  color: var(--xt-dogiri-warning, #e0a040);
+}
+#dogiri-result.dogiri-result-stale {
+  opacity: 0.7;
+  font-style: italic;
+}
+#dogiri-result-player {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #000;
+  z-index: 3;
+}
+#dogiri-result-player[hidden] {
+  display: none;
+}
+#dogiri-result-video {
+  max-width: 100%;
+  max-height: calc(100% - 36px);
+}
+#dogiri-progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#dogiri-progress[hidden] {
+  display: none;
+}
+#dogiri-progress-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--xt-border, #34343c);
+  overflow: hidden;
+}
+#dogiri-progress-bar {
+  width: 0;
+  height: 100%;
+  background: var(--dogiri-accent);
+  transition: width 0.2s linear;
+}
+#dogiri-progress-text {
+  min-width: 34px;
+  text-align: right;
 }
 #dogiri-save-panel,
 #dogiri-projects-menu {
@@ -7885,37 +8256,72 @@ div.post {
   display: none;
 }
 #dogiri-projects-menu {
-  gap: 2px;
-  min-width: 260px;
-  max-height: 50vh;
+  gap: 6px;
+  width: 340px;
+  max-width: calc(100% - 20px);
+  max-height: 60vh;
   overflow-y: auto;
+  box-sizing: border-box;
+}
+.dogiri-projects-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: bold;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--xt-border, #3a3a44);
+}
+.dogiri-projects-close {
+  text-decoration: none;
+  color: inherit;
+  font-weight: normal;
+  padding: 0 4px;
 }
 .dogiri-projects-empty {
   opacity: 0.7;
-  padding: 2px 4px;
+  padding: 4px 2px;
 }
 .dogiri-project-row {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 3px;
+  border: 1px solid var(--xt-border, #3a3a44);
 }
-.dogiri-project-row .dogiri-menu-item {
+.dogiri-project-row:hover {
+  background: var(--xt-entry-focus-bg, rgba(127, 127, 127, 0.15));
+}
+.dogiri-project-info {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
+  gap: 2px;
+}
+.dogiri-project-name {
+  font-weight: bold;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .dogiri-project-meta {
   font-size: 11px;
   opacity: 0.7;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.dogiri-project-rm {
-  text-decoration: none;
-  color: inherit;
-  opacity: 0.6;
-  padding: 0 4px;
+.dogiri-project-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
-.dogiri-project-rm:hover {
-  opacity: 1;
+.dogiri-project-actions .dogiri-button {
+  text-align: center;
+}
+.dogiri-project-delete.dogiri-armed {
+  border-color: var(--xt-dogiri-danger, #e05555);
 }
 .dogiri-menu-item {
   padding: 3px 8px;
@@ -7955,9 +8361,8 @@ div.post {
   touch-action: none;
   pointer-events: auto;
 }
-.dogiri-toolbar,
-#dogiri-caption-editor,
-.dogiri-output {
+.dogiri-toolbar {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -7979,11 +8384,26 @@ div.post {
   border-color: var(--xt-border-highlight, #56565f);
 }
 .dogiri-primary {
-  border-color: var(--xt-dogiri-accent, #6a5acd);
+  border-color: var(--dogiri-accent);
 }
 .dogiri-pressed {
-  background: var(--xt-dogiri-accent, #6a5acd);
-  color: #fff;
+  background: var(--dogiri-accent);
+  color: var(--xt-dogiri-accent-text, var(--xt-background, #fff));
+}
+#dogiri a.dogiri-button,
+#dogiri a.dogiri-button:link,
+#dogiri a.dogiri-button:visited,
+#dogiri a.dogiri-button:hover,
+#dogiri a.dogiri-tab,
+#dogiri a.dogiri-tab:visited,
+#dogiri a.dogiri-tab:hover {
+  color: inherit !important;
+}
+#dogiri a.dogiri-button.dogiri-pressed,
+#dogiri a.dogiri-button.dogiri-pressed:link,
+#dogiri a.dogiri-button.dogiri-pressed:visited,
+#dogiri a.dogiri-button.dogiri-pressed:hover {
+  color: var(--xt-dogiri-accent-text, var(--xt-background, #fff)) !important;
 }
 .dogiri-button.disabled {
   opacity: 0.4;
@@ -7996,16 +8416,6 @@ div.post {
 }
 #dogiri-caption-text {
   flex: 1;
-}
-#dogiri-clip-times {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-variant-numeric: tabular-nums;
-}
-#dogiri-clip-times input {
-  width: 52px;
-  text-align: center;
 }
 #dogiri-timeline {
   position: relative;
@@ -8038,26 +8448,26 @@ div.post {
   top: 0;
   bottom: 0;
   box-sizing: border-box;
-  background: color-mix(in srgb, var(--xt-dogiri-accent, #7a5cff) 30%, transparent);
-  border-left: 2px solid color-mix(in srgb, var(--xt-dogiri-accent, #7a5cff) 78%, #fff);
-  border-right: 2px solid color-mix(in srgb, var(--xt-dogiri-accent, #7a5cff) 78%, #fff);
+  background: color-mix(in srgb, var(--dogiri-accent) 30%, transparent);
+  border-left: 2px solid color-mix(in srgb, var(--dogiri-accent) 78%, #fff);
+  border-right: 2px solid color-mix(in srgb, var(--dogiri-accent) 78%, #fff);
   cursor: grab;
   pointer-events: auto;
 }
 .dogiri-region.alt {
-  background: color-mix(in srgb, var(--xt-dogiri-accent-alt, #3fbfae) 28%, transparent);
-  border-left-color: var(--xt-dogiri-accent-alt, #3fbfae);
-  border-right-color: var(--xt-dogiri-accent-alt, #3fbfae);
+  background: color-mix(in srgb, var(--dogiri-accent-alt) 28%, transparent);
+  border-left-color: var(--dogiri-accent-alt);
+  border-right-color: var(--dogiri-accent-alt);
 }
 .dogiri-region:active {
   cursor: grabbing;
 }
 .dogiri-region.selected {
-  background: color-mix(in srgb, var(--xt-dogiri-accent, #7a5cff) 45%, transparent);
+  background: color-mix(in srgb, var(--dogiri-accent) 45%, transparent);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
 }
 .dogiri-region.alt.selected {
-  background: color-mix(in srgb, var(--xt-dogiri-accent-alt, #3fbfae) 42%, transparent);
+  background: color-mix(in srgb, var(--dogiri-accent-alt) 42%, transparent);
 }
 .dogiri-region-handle {
   position: absolute;
@@ -8071,47 +8481,6 @@ div.post {
 }
 .dogiri-region-handle[data-edge="end"] {
   right: -6px;
-}
-#dogiri-region-menu {
-  position: absolute;
-  top: -5px;
-  transform: translate(-50%, -100%);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 4px 2px 8px;
-  background: var(--xt-dialog-bg, var(--xt-background, #1e1e23));
-  border: 1px solid var(--xt-border, #3a3a44);
-  border-radius: 3px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
-  white-space: nowrap;
-  cursor: default;
-  z-index: 3;
-}
-#dogiri-region-menu[hidden] {
-  display: none;
-}
-#dogiri-region-menu::after {
-  content: '';
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  margin-left: -4px;
-  border: 4px solid transparent;
-  border-top-color: var(--xt-border, #3a3a44);
-}
-#dogiri-region-menu-label {
-  font-size: 11px;
-  opacity: 0.8;
-}
-#dogiri-region-menu-rm {
-  text-decoration: none;
-  color: inherit;
-  padding: 1px 6px;
-  border-radius: 3px;
-}
-#dogiri-region-menu-rm:hover {
-  background: color-mix(in srgb, #f33 25%, transparent);
 }
 #dogiri-playhead {
   position: absolute;
@@ -8163,7 +8532,7 @@ div.post {
   white-space: nowrap;
   font-size: 11px;
   line-height: 16px;
-  background: var(--xt-dogiri-accent, #6a5acd);
+  background: var(--dogiri-accent);
   border: 1px solid rgba(0, 0, 0, 0.45);
   border-radius: 2px;
   color: #fff;
@@ -8206,7 +8575,7 @@ div.post {
   color: inherit;
   opacity: 0;
 }
-.dogiri-caption-block.editing {
+.dogiri-caption-block.selected {
   outline: 2px solid var(--xt-text-color, currentColor);
   outline-offset: 1px;
 }
@@ -8221,14 +8590,10 @@ div.post {
   top: 2px;
   bottom: 2px;
   box-sizing: border-box;
-  border: 1px dashed color-mix(in srgb, var(--xt-dogiri-accent, #8f6aff) 78%, #fff);
-  background: color-mix(in srgb, var(--xt-dogiri-accent, #7a5cff) 15%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--dogiri-accent) 78%, #fff);
+  background: color-mix(in srgb, var(--dogiri-accent) 15%, transparent);
   border-radius: 2px;
   pointer-events: none;
-}
-#dogiri-stats {
-  opacity: 0.8;
-  font-variant-numeric: tabular-nums;
 }
 #dogiri .field,
 #dogiri select {
@@ -8272,62 +8637,13 @@ div.post {
 .dogiri-toast.success {
   background-color: hsla(104, 100%, 38%, .9);
 }
-#dogiri-clip-panel {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  bottom: 8px;
-  width: 250px;
-  max-width: calc(100% - 16px);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-  background: var(--xt-dialog-bg, var(--xt-background, #1e1e23));
-  border: 1px solid var(--xt-border, #3a3a44);
-  border-radius: 4px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
-  box-sizing: border-box;
-  z-index: 4;
-  animation: dogiri-slide-in .15s ease;
-}
-#dogiri-clip-panel[hidden] {
-  display: none;
-}
-@keyframes dogiri-slide-in {
-  from {
-    transform: translateX(16px);
-    opacity: 0;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
-.dogiri-clip-panel-header {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 4px;
-}
-.dogiri-clip-panel-header label {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-}
-#dogiri-clips-close {
-  text-decoration: none;
-  color: inherit;
-  padding: 0 4px;
-}
 #dogiri-clips-count {
   opacity: 0.8;
   font-variant-numeric: tabular-nums;
 }
-#dogiri-clip-rows {
-  flex: 1;
+#dogiri-clip-rows,
+#dogiri-caption-rows {
+  max-height: 240px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -8350,7 +8666,7 @@ div.post {
   background: var(--xt-entry-focus-bg, rgba(127, 127, 127, 0.25));
 }
 .dogiri-clip-row.selected {
-  background: color-mix(in srgb, var(--xt-dogiri-accent, #6a5acd) 30%, transparent);
+  background: color-mix(in srgb, var(--dogiri-accent) 30%, transparent);
 }
 .dogiri-clip-meta {
   margin-left: auto;
@@ -8358,36 +8674,37 @@ div.post {
   opacity: 0.7;
   font-variant-numeric: tabular-nums;
 }
-.dogiri-clip-panel-actions {
-  display: flex;
-  gap: 6px;
-  justify-content: flex-end;
-}
 #dogiri-clip-rows::-webkit-scrollbar,
+#dogiri-caption-rows::-webkit-scrollbar,
 #dogiri-projects-menu::-webkit-scrollbar {
   width: 4px;
 }
 #dogiri-clip-rows::-webkit-scrollbar-button,
+#dogiri-caption-rows::-webkit-scrollbar-button,
 #dogiri-projects-menu::-webkit-scrollbar-button {
   display: none;
   width: 0;
   height: 0;
 }
 #dogiri-clip-rows::-webkit-scrollbar-track,
+#dogiri-caption-rows::-webkit-scrollbar-track,
 #dogiri-projects-menu::-webkit-scrollbar-track {
   background: transparent;
 }
 #dogiri-clip-rows::-webkit-scrollbar-thumb,
+#dogiri-caption-rows::-webkit-scrollbar-thumb,
 #dogiri-projects-menu::-webkit-scrollbar-thumb {
   background-color: var(--xt-border, rgba(128, 128, 128, .5));
   border-radius: 3px;
 }
 #dogiri-clip-rows::-webkit-scrollbar-thumb:hover,
+#dogiri-caption-rows::-webkit-scrollbar-thumb:hover,
 #dogiri-projects-menu::-webkit-scrollbar-thumb:hover {
   background-color: var(--xt-border, rgba(128, 128, 128, .8));
 }
 @supports not selector(::-webkit-scrollbar) {
   #dogiri-clip-rows,
+  #dogiri-caption-rows,
   #dogiri-projects-menu {
     scrollbar-width: thin;
     scrollbar-color: var(--xt-border, rgba(128, 128, 128, .5)) transparent;

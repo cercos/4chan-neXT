@@ -3,12 +3,13 @@ import $ from "../platform/$";
 import QR from "./QR";
 import Notice from "../classes/Notice";
 import { stepHorizontal, stepVertical } from "./CaptchaKeyNav";
-import { applyCaptchaStyleClass, captchaNarration, crumbPlan, invisibleReveal, normalizeCaptchaStyle, showsCrumbs, type CaptchaStyle, isStripTask } from "./CaptchaStyles";
+import { applyCaptchaStyleClass, captchaNarration, crumbPlan, effectiveCaptchaStyle, invisibleReveal, normalizeCaptchaStyle, showsCrumbs, type CaptchaStyle, isStripTask } from "./CaptchaStyles";
 import { browserSolveTasks, solverReady, warmBrowserSolver, type SolveResult } from "./CaptchaBrowserSolver";
 import { extraSolver } from "./CaptchaExtraSolver";
 import { cloudSolveTasks } from "./CaptchaCloudSolver";
 import { advanceSure } from "./CaptchaSolverLogic";
 import CaptchaTrainingLog from "./CaptchaTrainingLog";
+import { parseWaitSeconds } from "./CaptchaWaitLogic";
 
 type AutoSolver = string;
 
@@ -84,7 +85,7 @@ const CaptchaT = {
       this.currentThread = this.getThread();
       TCaptcha.init(this.nodes.container, this.currentThread.boardID, +this.currentThread.threadID);
       this.setStacked(!!Conf['Enhanced Captcha'], TCaptcha);
-      TCaptcha.setErrorCb?.(() => {});
+      TCaptcha.setErrorCb?.((message: string) => this.onServiceError(message));
       if (Conf['Auto-load captcha'] || this.pendingSubmitIntent) {
         TCaptcha.load(this.currentThread.boardID, this.currentThread.threadID);
         this.setState('loading');
@@ -593,10 +594,34 @@ const CaptchaT = {
     if (this.currentStyle() === 'invisible') { this.showSubmitBadge(badge.cloneNode(true) as HTMLElement); }
   },
 
+  onCaptchaWait(seconds: number) {
+    this.showSubmitBadge(null);
+    if (!(seconds > 0) || !this.pendingSubmitIntent) { return; }
+    QR.cooldown.addCaptchaWait(seconds);
+    QR.cooldown.auto = true;
+    QR.status();
+  },
+
+  onServiceError(message: string) {
+    if (!message) { return; }
+    this.setState('failed');
+    this.setStatusMessage(message, 'failed');
+    this.showSubmitBadge(null);
+    const seconds = parseWaitSeconds(message);
+    if (seconds > 0) {
+      this.onCaptchaWait(seconds);
+      return;
+    }
+    this.pendingSubmitIntent = false;
+    QR.cooldown.auto = false;
+    QR.status();
+    QR.error(message);
+  },
+
   showSubmitBadge(badge: HTMLElement | null) {
     const button = QR.nodes?.status as HTMLInputElement | undefined;
     let overlay = $('.fourchanx-qr-submit-badge', $('#qr') || d.body) as HTMLElement | null;
-    if (!badge || !button || !button.isConnected) {
+    if (!badge || !button || !button.isConnected || QR.cooldown.seconds > 0) {
       clearTimeout(this.submitBadgeTimer);
       overlay?.remove();
       return;
@@ -1233,7 +1258,7 @@ const CaptchaT = {
   },
 
   currentStyle(): CaptchaStyle {
-    const style = normalizeCaptchaStyle(Conf['Stacked TCaptcha Style']);
+    const style = effectiveCaptchaStyle(normalizeCaptchaStyle(Conf['Stacked TCaptcha Style']), !!this.solverChoice());
     return style === 'invisible' && $('#qr')?.hasAttribute('data-captcha-keep-visible') ? 'stack' : style;
   },
 
@@ -1536,6 +1561,15 @@ const CaptchaT = {
         buildSliderNode: TCaptcha.buildSliderNode,
         buildNextNode: TCaptcha.buildNextNode,
         onSliderKeyUp: TCaptcha.onSliderKeyUp,
+        setTicketTimer: TCaptcha.setTicketTimer,
+      };
+    }
+    if (TCaptcha.__fourchanXOriginal.setTicketTimer && !TCaptcha.__fourchanXWaitHooked) {
+      TCaptcha.__fourchanXWaitHooked = true;
+      const setTicketTimer = TCaptcha.__fourchanXOriginal.setTicketTimer;
+      TCaptcha.setTicketTimer = function(json: any) { // loose: vendor TCaptcha reply JSON
+        setTicketTimer.call(this, json);
+        CaptchaT.onCaptchaWait(Number(json?.pcd) || parseWaitSeconds(json?.pcd_msg || ''));
       };
     }
 

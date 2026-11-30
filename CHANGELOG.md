@@ -1,5 +1,26 @@
 ## 4chan-neXT changelog
 
+### 1.2.7.6 (2026-11-29)
+
+- Dōgiri got a big rework and now works more like a regular video editor:
+  - Build a video from clips: mark a range on the source, add it to the output timeline, then reorder, trim, duplicate or repeat clips however you like. Ctrl/Shift+click selects several at once.
+  - A cleaner side panel with Output, Clips and Captions tabs, a Process step with a preview of the result, and Send to QR or Save file when you're happy with it.
+  - Fit to board picks the size and quality for the board's limit by itself, and size estimates are much more accurate.
+  - Simpler caption editing: add a caption at the playhead and edit its text, timing, position and size in the Captions tab.
+  - Follows your theme's colors, works better on small screens, and offers to restore unsaved edits without getting in the way.
+- Heads up if you have custom CSS for Dōgiri: its layout was rebuilt, so those rules will likely need redoing. Sorry about that.
+
+### 1.2.7.5 (2026-11-28)
+
+- The captcha layouts are back (Stack, Classic, Inline and Dots), plus a new Invisible layout that stays out of the way until you post, solves in the background, and shows its progress on the Submit button.
+- `Stacked TCaptcha` is now called `Enhanced Captcha` (your setting carries over), and the captcha settings are easier to follow.
+- Heads up if you use custom CSS: the captcha area of the Quick Reply was restructured, so some custom CSS for it may no longer work. Sorry about that. The Quick Reply now carries a class for the layout in use (`fourchanx-captcha-style-stack`, `-classic`, `-inline`, `-dots` or `-invisible`) and one for the captcha's state (`captcha-t-state-loading`, `-ready`, `-complete` and so on), which make good hooks for new rules.
+
+### 1.2.7.4 (2026-11-27)
+
+- Added a Cloud option to the Captcha Solver: it solves captchas on a server, so there's no engine or model to download.
+- Clearer descriptions for the browser solver settings.
+
 ### 1.2.7.3 (2026-11-27)
 
 - Updated the model to v1.2, now above a 95% success rate. To get it, open Settings > Posting and click `Update model` under the Captcha Solver. If there's no update button, click `Remove`, then `Download model`.

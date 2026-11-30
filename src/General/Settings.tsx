@@ -2678,6 +2678,15 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
         $.add(lbl, [radio, $.el('span', { textContent: text })]);
         $.add(styleGroup, lbl);
       }
+      const invisibleRadio = styleRadios.find(r => r.value === 'invisible');
+      const syncInvisible = (solver: string) => {
+        if (!invisibleRadio) { return; }
+        const off = solver === 'off';
+        invisibleRadio.disabled = off;
+        const lbl = invisibleRadio.parentElement as HTMLLabelElement;
+        lbl.classList.toggle('disabled', off);
+        lbl.title = off ? 'Needs the captcha solver on' : styleOptions.find(([v]) => v === 'invisible')![2];
+      };
       $.add(styleRow, [$.el('span', { className: 'setting-title', textContent: 'Captcha Layout: ' }), styleGroup]);
       $.prepend(stackedSub, styleRow);
       $.get({ 'Stacked TCaptcha Style': Conf['Stacked TCaptcha Style'] }, (items: Record<string, any>) => {
@@ -2833,7 +2842,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       for (const [value, text] of solverChoices) {
         const radio = $.el('input', { type: 'radio', name: 'Captcha Solver', value }) as HTMLInputElement;
         $.on(radio, 'change', $.cb.value);
-        $.on(radio, 'change', () => { markSolver(radio.value); showEngine(radio.value === 'browser'); });
+        $.on(radio, 'change', () => { markSolver(radio.value); showEngine(radio.value === 'browser'); syncInvisible(radio.value); $.event('StackedCaptchaStyleChanged', null); });
         solverRadios.push(radio);
         const lbl = $.el('label');
         $.add(lbl, [radio, $.el('span', { textContent: text })]);
@@ -2897,6 +2906,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
         const v = solverChoices.some(([c]) => c === items['Captcha Solver']) ? items['Captcha Solver'] : 'off';
         for (const r of solverRadios) { r.checked = r.value === v; }
         markSolver(v);
+        syncInvisible(v);
         showEngine(v === 'browser');
       });
     }

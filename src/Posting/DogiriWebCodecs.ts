@@ -8,7 +8,7 @@ export interface WebmMuxInput {
   audioChunks: MuxChunk[];
 }
 
-export interface WebCodecsSupport { codec: string, codecId: 'V_VP8' | 'V_VP9' }
+export interface WebCodecsSupport { codec: string, codecId: 'V_VP8' | 'V_VP9', constantBitrate?: boolean }
 
 export function clipTimelineOffsets(regions: { start: number, end: number }[]): number[] {
   const offsets: number[] = [];
@@ -57,10 +57,16 @@ export async function webCodecsSupport(
   }
   for (const candidate of VIDEO_CODEC_CANDIDATES) {
     try {
-      const result = await scope.VideoEncoder.isConfigSupported({
-        codec: candidate.codec, width, height, bitrate: 1_000_000,
-      });
-      if (result?.supported) { return candidate; }
+      const config = { codec: candidate.codec, width, height, bitrate: 1_000_000 };
+      const result = await scope.VideoEncoder.isConfigSupported(config);
+      if (!result?.supported) { continue; }
+      try {
+        const constant = await scope.VideoEncoder.isConfigSupported({ ...config, bitrateMode: 'constant' });
+        if (constant?.supported && (constant.config?.bitrateMode ?? 'constant') === 'constant') {
+          return { ...candidate, constantBitrate: true };
+        }
+      } catch {}
+      return candidate;
     } catch {}
   }
   return null;
@@ -255,6 +261,32 @@ export function createRateController() {
   };
 }
 
+const FRAMERATE_WINDOW = 31;
+const FRAMERATE_CHECK_EVERY = 30;
+const FRAMERATE_TOLERANCE = 0.15;
+
+export function createFramerateTracker(initial: number) {
+  let current = initial;
+  let sinceCheck = 0;
+  const times: number[] = [];
+
+  return {
+    framerate: () => current,
+    onFrame(timestampUs: number): number | null {
+      times.push(timestampUs);
+      if (times.length > FRAMERATE_WINDOW) { times.shift(); }
+      if (++sinceCheck < FRAMERATE_CHECK_EVERY || times.length < FRAMERATE_WINDOW) { return null; }
+      sinceCheck = 0;
+      const span = times[times.length - 1] - times[0];
+      if (span <= 0) { return null; }
+      const measured = ((times.length - 1) * 1_000_000) / span;
+      if (Math.abs(measured - current) / current <= FRAMERATE_TOLERANCE) { return null; }
+      current = Math.min(120, Math.max(1, Math.round(measured * 10) / 10));
+      return current;
+    },
+  };
+}
+
 export interface WebCodecsCaptureOpts {
   video: HTMLVideoElement;
   canvas: HTMLCanvasElement;
@@ -265,7 +297,7 @@ export interface WebCodecsCaptureOpts {
   videoBps: number;
   audioBps: number;
   support: WebCodecsSupport;
-  drawFrame: () => void;
+  drawFrame: (outputTime: number) => void;
   seekTo: (time: number) => Promise<void>;
   nextFrame: (video: HTMLVideoElement) => Promise<void>;
   isCancelled: () => boolean;
@@ -306,13 +338,16 @@ export async function runWebCodecsCapture(opts: WebCodecsCaptureOpts): Promise<B
   });
 
   try {
-    encoder.configure({
+    const framerateTracker = createFramerateTracker(30);
+    const encoderConfig = (framerate: number) => ({
       codec: support.codec,
       width: canvas.width,
       height: canvas.height,
       bitrate: opts.videoBps,
-      framerate: 30,
+      framerate,
+      ...(support.constantBitrate ? { bitrateMode: 'constant' } : {}),
     });
+    encoder.configure(encoderConfig(framerateTracker.framerate()));
 
     let lastOutputUs = -1;
     let lastKeyUs = 0;
@@ -325,6 +360,8 @@ export async function runWebCodecsCapture(opts: WebCodecsCaptureOpts): Promise<B
       const keyFrame = forceKey || lastOutputUs < 0 || timestamp - lastKeyUs >= KEYFRAME_INTERVAL_US;
       if (keyFrame) { lastKeyUs = timestamp; }
       lastOutputUs = timestamp;
+      const framerate = framerateTracker.onFrame(timestamp);
+      if (framerate) { encoder.configure(encoderConfig(framerate)); }
       const frame = new scope.VideoFrame(canvas, { timestamp });
       try {
         encoder.encode(frame, { keyFrame });
@@ -341,7 +378,7 @@ export async function runWebCodecsCapture(opts: WebCodecsCaptureOpts): Promise<B
       if (opts.isCancelled()) { break; }
       await opts.seekTo(region.start);
       if (opts.isCancelled()) { break; }
-      opts.drawFrame();
+      opts.drawFrame(offsets[i]);
       encodeCanvasFrame(i, region.start, true);
       video.playbackRate = rateControl.rate();
       await video.play();
@@ -368,7 +405,7 @@ export async function runWebCodecsCapture(opts: WebCodecsCaptureOpts): Promise<B
         }
         lastTime = video.currentTime;
         stalledTicks = 0;
-        opts.drawFrame();
+        opts.drawFrame(offsets[i] + Math.max(0, video.currentTime - region.start));
         encodeCanvasFrame(i, video.currentTime);
         opts.onProgress?.(Math.min(1, (done + (video.currentTime - region.start)) / total));
       }
