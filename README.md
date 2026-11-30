@@ -34,13 +34,10 @@ New users should start with the [User Guide](./docs/user-guide.md).
 
 `1.2.7.7` (2026-11-30)
 
-- Dōgiri got a big rework and now works more like a regular video editor: build a video from clips, a cleaner side panel, Fit to board, simpler captions, and more accurate size estimates.
-- Added an experimental Captcha Solver (off by default), with a Cloud option that needs no download or a Browser option that runs locally.
-- Captcha layouts: Stack, Classic, Inline and Dots, plus a new Invisible layout that solves in the background while you post.
+- Dōgiri got a big rework: it's quicker to work with and the editor is much more capable, working more like a regular video editor.
+- Added a Cloud option to the Captcha Solver, so there's no engine or model to download.
+- The captcha layouts are back (Stack, Classic, Inline and Dots), plus a new Invisible layout that solves in the background while you post.
 - `Stacked TCaptcha` is now `Enhanced Captcha`, with easier-to-follow settings.
-- Added a Reply Count filter to hide or highlight threads by how many replies they have.
-- Added automatic MP4-to-WebM conversion for VP8/VP9 video uploads in Quick Reply.
-- Fixed the captcha not loading in the Chrome extension, and hovered videos restarting when opened.
 
 > [!WARNING]
 > **Custom CSS users:** the Quick Reply captcha area and the Dōgiri editor were rebuilt in this release, so their elements have changed. Custom CSS or userstyles that target either will likely need updating. The Quick Reply now has classes for the captcha layout (`fourchanx-captcha-style-stack`, `-classic`, `-inline`, `-dots`, `-invisible`) and state (`captcha-t-state-loading`, `-ready`, `-complete`, ...) to hook new rules onto. See [docs/styling-hooks.md](./docs/styling-hooks.md).
