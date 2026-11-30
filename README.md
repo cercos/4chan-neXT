@@ -32,15 +32,18 @@ New users should start with the [User Guide](./docs/user-guide.md).
 
 ## Current Release
 
-`1.2.7.3` (2026-11-27)
+`1.2.7.7` (2026-11-30)
 
-- Updated the model to v1.2, now above a 95% success rate, and the solver now leaves answers it isn't sure of for you to pick. To get it, open Settings > Posting and click `Update model` under the Captcha Solver. If there's no update button, click `Remove`, then `Download model`.
-- The stacked captcha now uses a single answer-stack layout.
-- Captchas you solve can now be sent automatically to help train the Captcha Solver (`Send Captchas for Training`, off by default).
+- Dōgiri got a big rework and now works more like a regular video editor: build a video from clips, a cleaner side panel, Fit to board, simpler captions, and more accurate size estimates.
+- Added an experimental Captcha Solver (off by default), with a Cloud option that needs no download or a Browser option that runs locally.
+- Captcha layouts: Stack, Classic, Inline and Dots, plus a new Invisible layout that solves in the background while you post.
+- `Stacked TCaptcha` is now `Enhanced Captcha`, with easier-to-follow settings.
 - Added a Reply Count filter to hide or highlight threads by how many replies they have.
 - Added automatic MP4-to-WebM conversion for VP8/VP9 video uploads in Quick Reply.
-- Added an experimental in-browser Captcha Solver (off by default).
 - Fixed the captcha not loading in the Chrome extension, and hovered videos restarting when opened.
+
+> [!WARNING]
+> **Custom CSS users:** the Quick Reply captcha area and the Dōgiri editor were rebuilt in this release, so their elements have changed. Custom CSS or userstyles that target either will likely need updating. The Quick Reply now has classes for the captcha layout (`fourchanx-captcha-style-stack`, `-classic`, `-inline`, `-dots`, `-invisible`) and state (`captcha-t-state-loading`, `-ready`, `-complete`, ...) to hook new rules onto. See [docs/styling-hooks.md](./docs/styling-hooks.md).
 
 See [CHANGELOG.md](./CHANGELOG.md) for full release notes.
 
@@ -64,7 +67,7 @@ To migrate settings:
 ### Quick Reply and posting
 - Per-thread `QR Drafts` restore with attachment persistence and a recoverable discard bin
 - Image auto-processing and audio stripping for boards that disallow audio
-- Stacked TCaptcha editing
+- Enhanced Captcha with selectable layouts
 - Auto-close Tags
 - Post-style comment preview with docked, QR-attached, and floating modes
 
