@@ -1,5 +1,9 @@
 ## 4chan-neXT changelog
 
+### 1.2.7.7 (2026-11-30)
+
+- Stable release with everything from 1.2.7.1 through 1.2.7.6: the Dōgiri editor rework, the Captcha Solver (Cloud and Browser) with captcha layouts including Invisible, the Reply Count filter, and `Remux Videos`.
+
 ### 1.2.7.6 (2026-11-29)
 
 - Dōgiri got a big rework and now works more like a regular video editor:
