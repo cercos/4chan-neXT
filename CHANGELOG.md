@@ -1,5 +1,9 @@
 ## 4chan-neXT changelog
 
+### 1.2.7.7 (2026-11-30)
+
+- Stable release with everything from 1.2.7.1 through 1.2.7.6: the Dōgiri editor rework, the Captcha Solver (Cloud and Browser) with captcha layouts including Invisible, the Reply Count filter, and `Remux Videos`.
+
 ### 1.2.7.6 (2026-11-29)
 
 - Dōgiri got a big rework and now works more like a regular video editor:
@@ -8,7 +12,7 @@
   - Fit to board picks the size and quality for the board's limit by itself, and size estimates are much more accurate.
   - Simpler caption editing: add a caption at the playhead and edit its text, timing, position and size in the Captions tab.
   - Follows your theme's colors, works better on small screens, and offers to restore unsaved edits without getting in the way.
-- Heads up if you have custom CSS for Dōgiri: its layout was rebuilt, so those rules will likely need redoing. Sorry about that.
+- Heads up if you have custom CSS for Dōgiri: its layout was rebuilt, so ~those rules will likely need redoing. Sorry about that.
 
 ### 1.2.7.5 (2026-11-28)
 
