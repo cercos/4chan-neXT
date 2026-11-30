@@ -1,5 +1,5 @@
 <div class="dogiri-header">
-  <span class="dogiri-title">Dōgiri <span id="dogiri-wip" title="Dōgiri is a work in progress; expect rough edges">(WIP)</span></span>
+  <span class="dogiri-title">Dōgiri</span>
   <span id="dogiri-filename"></span>
   <span id="dogiri-duration"></span>
   <a href="javascript:;" id="dogiri-reset" class="dogiri-button" title="Clear all clips and captions and discard the unsaved edits kept for this video">Reset</a>
@@ -7,102 +7,150 @@
   <a href="javascript:;" id="dogiri-projects" class="dogiri-button" title="Load or manage saved projects">Projects</a>
   <a href="javascript:;" id="dogiri-close" title="Close">✕</a>
 </div>
+<div id="dogiri-restore" hidden>
+  <span id="dogiri-restore-text"></span>
+  <a href="javascript:;" id="dogiri-restore-ok" class="dogiri-button">Restore</a>
+  <a href="javascript:;" id="dogiri-restore-dismiss" title="Dismiss">✕</a>
+</div>
 <div class="dogiri-body">
   <div id="dogiri-resize" title="Drag to resize"></div>
-  <div id="dogiri-preview-box">
-    <video id="dogiri-video" playsinline></video>
-    <div id="dogiri-caption-overlay" hidden></div>
-    <div id="dogiri-toasts"></div>
-    <div id="dogiri-clip-panel" hidden>
-      <div class="dogiri-clip-panel-header">
-        <label><input type="checkbox" id="dogiri-clips-all" title="Select all clips"> <span id="dogiri-clips-count"></span></label>
-        <a href="javascript:;" id="dogiri-clips-close" title="Close">✕</a>
+  <div class="dogiri-main">
+    <div id="dogiri-preview-box">
+      <video id="dogiri-video" playsinline></video>
+      <div id="dogiri-caption-overlay" hidden></div>
+      <div id="dogiri-result-player" hidden>
+        <video id="dogiri-result-video" controls playsinline></video>
+        <a href="javascript:;" id="dogiri-preview-close" class="dogiri-button" title="Back to the editor">✕ Close preview</a>
       </div>
-      <div id="dogiri-clip-rows"></div>
-      <div class="dogiri-clip-panel-actions">
-        <a href="javascript:;" id="dogiri-clips-delete" class="dogiri-button" title="Remove the selected clips">Delete</a>
-        <a href="javascript:;" id="dogiri-clips-keep" class="dogiri-button" title="Remove every clip that is not selected">Keep only</a>
-        <a href="javascript:;" id="dogiri-clips-merge" class="dogiri-button" title="Combine the selected clips into one, spanning from the first to the last">Merge</a>
+      <div id="dogiri-toasts"></div>
+    </div>
+    <div class="dogiri-toolbar">
+      <a href="javascript:;" id="dogiri-play" class="dogiri-button" title="Play the output (Space)">▶</a>
+      <a href="javascript:;" id="dogiri-stop" class="dogiri-button" title="Stop and go back to the start">■</a>
+      <span id="dogiri-time">0:00.0</span>
+      <span class="dogiri-toolbar-spacer"></span>
+      <a href="javascript:;" id="dogiri-settings" class="dogiri-button" title="Timeline size and frame thumbnails">⚙︎ Timeline</a>
+      <div id="dogiri-settings-menu" hidden>
+        <label class="dogiri-menu-row"><span>Timeline size</span>
+          <select id="dogiri-timeline-size" title="Size of the Source and Output tracks and their frame thumbnails">
+            <option value="small" selected>Small</option>
+            <option value="medium">Medium</option>
+            <option value="large">Large</option>
+          </select>
+        </label>
+        <label class="dogiri-menu-row"><input type="checkbox" id="dogiri-filmstrip" checked> <span>Show frame thumbnails on the Source and Output tracks</span></label>
       </div>
     </div>
-  </div>
-  <div class="dogiri-toolbar">
-    <a href="javascript:;" id="dogiri-play" class="dogiri-button" title="Play/Pause">▶</a>
-    <span id="dogiri-time">0:00.0</span>
-    <span class="dogiri-toolbar-spacer"></span>
-    <a href="javascript:;" id="dogiri-strip-audio" class="dogiri-button">Strip audio</a>
-    <a href="javascript:;" id="dogiri-captions-toggle" class="dogiri-button">Captions</a>
-    <span class="dogiri-toolbar-spacer"></span>
-    <span id="dogiri-clip-times" hidden>
-      <input id="dogiri-clip-start" class="field" spellcheck="false" title="Start time of the selected clip. Type a time like 1:23.4 and press Enter.">
-      -
-      <input id="dogiri-clip-end" class="field" spellcheck="false" title="End time of the selected clip. Type a time like 1:23.4 and press Enter.">
-    </span>
-    <a href="javascript:;" id="dogiri-add-clip" class="dogiri-button dogiri-primary">+ Add clip</a>
-    <a href="javascript:;" id="dogiri-clip-list" class="dogiri-button" title="List all clips; select several to delete or merge them in one go">Clips</a>
-  </div>
-  <div id="dogiri-caption-editor" hidden>
-    <input id="dogiri-caption-text" class="field" placeholder="Type caption text, Enter adds it at the playhead" spellcheck="false">
-    <select id="dogiri-caption-position">
-      <option value="bottom" selected>Bottom</option>
-      <option value="top">Top</option>
-    </select>
-    <select id="dogiri-caption-size">
-      <option value="small">Small</option>
-      <option value="medium" selected>Medium</option>
-      <option value="large">Large</option>
-    </select>
-    <a href="javascript:;" id="dogiri-add-caption" class="dogiri-button dogiri-primary">+ Add caption</a>
-    <a href="javascript:;" id="dogiri-caption-remove" class="dogiri-button" hidden>Remove</a>
-  </div>
-  <div id="dogiri-timeline">
-    <div id="dogiri-strip"><canvas id="dogiri-strip-canvas"></canvas></div>
-    <div id="dogiri-regions"></div>
-    <div id="dogiri-playhead"></div>
-    <div id="dogiri-scrub-handle" title="Drag to seek">▼</div>
-    <div id="dogiri-region-menu" hidden>
-      <span id="dogiri-region-menu-label"></span>
-      <a href="javascript:;" id="dogiri-region-menu-rm" title="Remove this clip">✕ Remove</a>
+    <div class="dogiri-track">
+      <span class="dogiri-track-label"></span>
+      <div id="dogiri-timeline" title="Source video: drag the range or its edges to mark a clip">
+        <div id="dogiri-strip"><canvas id="dogiri-strip-canvas"></canvas></div>
+        <div id="dogiri-regions"></div>
+        <div id="dogiri-playhead"></div>
+        <div id="dogiri-scrub-handle" title="Drag to seek">▼</div>
+      </div>
+    </div>
+    <div class="dogiri-track" id="dogiri-range-row">
+      <span class="dogiri-track-label"></span>
+      <span id="dogiri-range-times"></span>
+      <span class="dogiri-toolbar-spacer"></span>
+      <a href="javascript:;" id="dogiri-range-play" class="dogiri-button" title="Play the marked range once">▶ Range</a>
+      <a href="javascript:;" id="dogiri-add-piece" class="dogiri-button dogiri-primary" title="Add the marked range to the end of the output">Add to output ▶</a>
+    </div>
+    <div class="dogiri-track">
+      <span class="dogiri-track-label"></span>
+      <div id="dogiri-output-track" title="Output: drag clips to reorder, drag their edges to trim, Ctrl+click or Shift+click to select several">
+        <canvas id="dogiri-output-strip"></canvas>
+        <div id="dogiri-output-pieces"></div>
+        <div id="dogiri-insert-marker" hidden></div>
+        <div id="dogiri-output-playhead"></div>
+        <div id="dogiri-output-scrub" title="Drag to scrub the output">▼</div>
+        <div id="dogiri-output-hint">Mark a range above and Add to output, or leave empty to use the whole video.</div>
+      </div>
+    </div>
+    <div class="dogiri-track">
+      <span class="dogiri-track-label"><a href="javascript:;" id="dogiri-add-caption" class="dogiri-button dogiri-track-add" title="Add a caption at the playhead">+</a></span>
+      <div id="dogiri-caption-lane" title="Drag across an empty spot to add a caption over that range"></div>
     </div>
   </div>
-  <div id="dogiri-caption-lane" hidden></div>
-  <div class="dogiri-output">
-    <a href="javascript:;" id="dogiri-play-clips" class="dogiri-button" title="Play only the clipped regions">▶ Play clips</a>
-    <span id="dogiri-stats" title="The size is an estimate; the rendered file may come in under or over it. Estimates improve as renders complete."></span>
-    <span class="dogiri-toolbar-spacer"></span>
-    <a href="javascript:;" id="dogiri-export-options" class="dogiri-button" title="Render options">⚙︎</a>
-    <a href="javascript:;" id="dogiri-cancel" class="dogiri-button">Cancel</a>
-    <a href="javascript:;" id="dogiri-render" class="dogiri-button dogiri-primary" title="Compile the clips into a video">Render</a>
-    <span id="dogiri-export-group" hidden>
-      <a href="javascript:;" id="dogiri-export" class="dogiri-button dogiri-primary">Send → QR</a><a href="javascript:;" id="dogiri-export-arrow" class="dogiri-button dogiri-primary" title="Send target">▾</a>
-    </span>
-  </div>
-  <div id="dogiri-export-target-menu" hidden>
-    <a href="javascript:;" class="dogiri-menu-item" data-target="qr">Send → QR</a>
-    <a href="javascript:;" class="dogiri-menu-item" data-target="file">Save → file</a>
-  </div>
-  <div id="dogiri-export-menu" hidden>
-    <label class="dogiri-menu-row"><span>Quality</span>
-      <select id="dogiri-quality" title="Export quality">
-        <option value="high">High</option>
-        <option value="medium" selected>Medium</option>
-        <option value="low">Low</option>
-        <option value="min">Minimum</option>
-        <option value="fit">Fit to size</option>
-      </select>
-    </label>
-    <label class="dogiri-menu-row" id="dogiri-fit-row" hidden><span>Target size (MB)</span>
-      <input type="number" id="dogiri-fit-target" class="field" min="0.1" step="0.1" title="The render aims to come in under this size">
-    </label>
-    <label class="dogiri-menu-row"><span>Timeline size</span>
-      <select id="dogiri-timeline-size" title="Size of the timeline and its frame thumbnails">
-        <option value="small" selected>Small</option>
-        <option value="medium">Medium</option>
-        <option value="large">Large</option>
-      </select>
-    </label>
-    <label class="dogiri-menu-row"><input type="checkbox" id="dogiri-filmstrip" checked> <span>Show frame thumbnails in the timeline</span></label>
-    <label class="dogiri-menu-row"><input type="checkbox" id="dogiri-delete-original" checked> <span>Delete original file when sent to QR</span></label>
+  <div id="dogiri-output-panel">
+    <div id="dogiri-tabs">
+      <a href="javascript:;" class="dogiri-tab" data-tab="output">Output</a><a href="javascript:;" class="dogiri-tab" data-tab="pieces">Clips</a><a href="javascript:;" class="dogiri-tab" data-tab="captions">Captions</a>
+    </div>
+    <div id="dogiri-pane-output" class="dogiri-pane">
+    <div class="dogiri-panel-section">
+      <div class="dogiri-panel-row"><span>Size</span>
+        <span id="dogiri-quality-seg" class="dogiri-seg">
+          <a href="javascript:;" class="dogiri-button" data-quality="fit" title="Pick the resolution and compression that fit this board">Fit</a><a href="javascript:;" class="dogiri-button" data-quality="high">High</a><a href="javascript:;" class="dogiri-button" data-quality="medium">Medium</a><a href="javascript:;" class="dogiri-button" data-quality="low">Low</a>
+        </span>
+      </div>
+      <label class="dogiri-panel-row" id="dogiri-fit-row"><span>Target</span> <input type="number" id="dogiri-fit-target" class="field" min="0.1" step="0.1" title="Fit aims to come in under this size"> <span>MB</span></label>
+      <div class="dogiri-panel-row"><span>Audio</span>
+        <span id="dogiri-audio-seg" class="dogiri-seg">
+          <a href="javascript:;" class="dogiri-button" data-audio="keep">Keep</a><a href="javascript:;" class="dogiri-button" data-audio="strip">Strip</a>
+        </span>
+      </div>
+      <div class="dogiri-panel-row dogiri-panel-summary"><span>Estimate</span> <span id="dogiri-estimate"></span></div>
+      <div id="dogiri-fit-advice" hidden></div>
+      <a href="javascript:;" id="dogiri-process" class="dogiri-button dogiri-primary dogiri-panel-wide" title="Render the clips with these settings">Process</a>
+      <div id="dogiri-progress" hidden>
+        <div id="dogiri-progress-track"><div id="dogiri-progress-bar"></div></div>
+        <span id="dogiri-progress-text">0%</span>
+        <a href="javascript:;" id="dogiri-progress-cancel" class="dogiri-button">Cancel</a>
+      </div>
+    </div>
+    <div class="dogiri-panel-section" id="dogiri-result-section">
+      <div class="dogiri-panel-row"><span>Result</span> <span id="dogiri-result">Not processed yet</span></div>
+      <a href="javascript:;" id="dogiri-preview" class="dogiri-button" title="Play the processed video" hidden>▶ Preview</a>
+      <div class="dogiri-panel-buttons">
+        <a href="javascript:;" id="dogiri-send-qr" class="dogiri-button dogiri-primary" title="Attach the processed video to the Quick Reply">Send to QR</a>
+        <a href="javascript:;" id="dogiri-save-file" class="dogiri-button" title="Download the processed video">Save file</a>
+      </div>
+    </div>
+    </div>
+    <div id="dogiri-pane-pieces" class="dogiri-pane" hidden>
+      <div class="dogiri-panel-section">
+        <div id="dogiri-piece-empty">No clips yet. Mark a range on the source and press Add to output.</div>
+        <div id="dogiri-piece-rows"></div>
+      </div>
+      <div class="dogiri-panel-section dogiri-pane-split" id="dogiri-piece-fields" hidden>
+        <div class="dogiri-panel-row"><span>Source</span>
+          <input id="dogiri-piece-start" class="field dogiri-time-field" spellcheck="false" title="Start time in the source video. Type a time like 1:23.4 and press Enter.">
+          -
+          <input id="dogiri-piece-end" class="field dogiri-time-field" spellcheck="false" title="End time in the source video. Type a time like 1:23.4 and press Enter.">
+        </div>
+        <div class="dogiri-panel-buttons">
+          <a href="javascript:;" id="dogiri-piece-duplicate" class="dogiri-button" title="Insert copies of the selected clips right after them">Duplicate</a>
+          <a href="javascript:;" id="dogiri-piece-delete" class="dogiri-button" title="Remove the selected clips">Delete</a>
+        </div>
+      </div>
+    </div>
+    <div id="dogiri-pane-captions" class="dogiri-pane" hidden>
+      <div class="dogiri-panel-section">
+        <a href="javascript:;" id="dogiri-add-caption-tab" class="dogiri-button dogiri-primary dogiri-panel-wide" title="Add a caption at the playhead">+ Caption</a>
+        <div id="dogiri-caption-empty">No captions yet. + Caption adds one at the playhead.</div>
+        <div id="dogiri-caption-rows"></div>
+      </div>
+      <div class="dogiri-panel-section dogiri-pane-split" id="dogiri-caption-fields" hidden>
+        <input id="dogiri-caption-text" class="field" spellcheck="false" placeholder="Caption text">
+        <div class="dogiri-panel-row"><span>Time</span>
+          <input id="dogiri-caption-start" class="field dogiri-time-field" spellcheck="false" title="Start time. Type a time like 1:23.4 and press Enter.">
+          -
+          <input id="dogiri-caption-end" class="field dogiri-time-field" spellcheck="false" title="End time. Type a time like 1:23.4 and press Enter.">
+        </div>
+        <div class="dogiri-panel-row"><span>Position</span>
+          <span id="dogiri-caption-pos-seg" class="dogiri-seg">
+            <a href="javascript:;" class="dogiri-button" data-pos="top">Top</a><a href="javascript:;" class="dogiri-button" data-pos="middle">Middle</a><a href="javascript:;" class="dogiri-button" data-pos="bottom">Bottom</a>
+          </span>
+        </div>
+        <div class="dogiri-panel-row"><span>Size</span>
+          <span id="dogiri-caption-size-seg" class="dogiri-seg">
+            <a href="javascript:;" class="dogiri-button" data-size="small">S</a><a href="javascript:;" class="dogiri-button" data-size="medium">M</a><a href="javascript:;" class="dogiri-button" data-size="large">L</a>
+          </span>
+        </div>
+        <a href="javascript:;" id="dogiri-caption-delete" class="dogiri-button" title="Remove this caption">Delete caption</a>
+      </div>
+    </div>
   </div>
   <div id="dogiri-save-panel" hidden>
     <label class="dogiri-menu-row"><span>Project name</span> <input id="dogiri-save-name" class="field" spellcheck="false"></label>

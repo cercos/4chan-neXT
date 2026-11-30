@@ -6,8 +6,8 @@
   },
   "counts": {
     "xt": 259,
-    "next": 440,
-    "added": 175,
+    "next": 441,
+    "added": 176,
     "changed": 4
   },
   "added": [
@@ -85,6 +85,7 @@
     "Dump List Remove File First",
     "Enable Catalog Highlights",
     "Enable Thread Highlights",
+    "Enhanced Captcha",
     "Fetch Ghost Posts",
     "Gallery Columns",
     "Gallery Thumbnails Position",
@@ -167,7 +168,7 @@
     "Show Threads With Yous",
     "Show Undo Button",
     "Spoiler Mode",
-    "Stacked TCaptcha",
+    "Stacked TCaptcha Style",
     "Strip Video Audio",
     "Text Color",
     "Thread Highlight Edge Width",

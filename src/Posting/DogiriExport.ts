@@ -15,6 +15,7 @@ export interface DogiriExportOptions {
   quality: RenderQuality;
   fitTargetBytes?: number;
   fitCalibration?: number;
+  sourceVideoBps?: number;
   onProgress?: (fraction: number) => void;
 }
 
@@ -37,29 +38,143 @@ export function exportSettings(width: number, height: number, quality: ExportQua
 }
 
 export const FIT_MIN_VIDEO_BPS = 300_000;
-const FIT_SAFETY = 0.95;
-const FIT_MIN_PER_PIXEL = 2.5;
-const FIT_HEIGHT_STEPS = [Infinity, 720, 480, 360];
+const FIT_SAFETY = 0.9;
+const SOURCE_HEADROOM = 1.35;
+const FIT_SHARP_PER_PIXEL = 3;
+const FIT_ACCEPT_RATIO = 0.5;
+const FIT_SOFT_RATIO = 0.5;
+const FIT_FLOOR_HEIGHT = 360;
+const FIT_KEEP_SCALE = 0.9;
+const FIT_SUGGEST_HEIGHT = 720;
+
+export type FitQuality = 'full' | 'reduced' | 'soft' | 'poor';
+
+const evenSize = (value: number) => Math.max(2, Math.round(value / 2) * 2);
 
 export function fitSettings(
   width: number, height: number, clippedSeconds: number, targetBytes: number,
-  keepAudio: boolean, calibration = 1,
+  keepAudio: boolean, calibration = 1, sourceBps = 0,
 ) {
   const audioBps = keepAudio ? AUDIO_BPS : 0;
-  const budgetBps = clippedSeconds > 0
-    ? ((targetBytes * 8) / clippedSeconds) * FIT_SAFETY / (calibration > 0 ? calibration : 1) - audioBps
-    : 0;
-  let outWidth = 2;
-  let outHeight = 2;
-  for (const maxHeight of FIT_HEIGHT_STEPS) {
-    const scale = height > 0 ? Math.min(1, maxHeight / height) : 1;
-    outWidth = Math.max(2, Math.round((width * scale) / 2) * 2);
-    outHeight = Math.max(2, Math.round((height * scale) / 2) * 2);
-    if (budgetBps >= outWidth * outHeight * FIT_MIN_PER_PIXEL) { break; }
-  }
+  const usableBits = (targetBytes * 8 * FIT_SAFETY) / (calibration > 0 ? calibration : 1);
+  const budgetBps = clippedSeconds > 0 ? usableBits / clippedSeconds - audioBps : 0;
+  const pixels = width * height;
+  // Compress down to an acceptable bitrate per pixel first; shrink the frame only past that point.
+  // Simple sources need fewer bits than the general rule, so the bar follows the source.
+  const sharpPerPixel = Math.min(FIT_SHARP_PER_PIXEL,
+    sourceBps > 0 && pixels > 0 ? (sourceBps * SOURCE_HEADROOM) / pixels : Infinity);
+  const acceptPerPixel = sharpPerPixel * FIT_ACCEPT_RATIO;
+  const scaleFor = (maxHeight: number) => (height > 0 ? Math.min(1, maxHeight / height) : 1);
+  const ideal = pixels > 0 && acceptPerPixel > 0
+    ? Math.sqrt(Math.max(0, budgetBps) / (pixels * acceptPerPixel))
+    : 1;
+  const scale = ideal >= FIT_KEEP_SCALE ? 1 : Math.max(scaleFor(FIT_FLOOR_HEIGHT), ideal);
+  const outWidth = evenSize(width * scale);
+  const outHeight = evenSize(height * scale);
+  const ratio = acceptPerPixel > 0 ? budgetBps / (outWidth * outHeight * acceptPerPixel) : 1;
+  const quality: FitQuality = ratio >= FIT_KEEP_SCALE ** 2
+    ? (scale >= 1 ? 'full' : 'reduced')
+    : (ratio >= FIT_SOFT_RATIO ? 'soft' : 'poor');
+  const suggestHeight = Math.min(height, FIT_SUGGEST_HEIGHT);
+  const suggestScale = scaleFor(suggestHeight);
+  const suggestBps = evenSize(width * suggestScale) * evenSize(height * suggestScale) * acceptPerPixel + audioBps;
   const cap = Math.min(12_000_000, outWidth * outHeight * 6);
   const videoBps = Math.max(FIT_MIN_VIDEO_BPS, Math.min(cap, Math.round(budgetBps)));
-  return { width: outWidth, height: outHeight, videoBps, reachable: budgetBps >= FIT_MIN_VIDEO_BPS };
+  return {
+    width: outWidth,
+    height: outHeight,
+    videoBps,
+    reachable: budgetBps >= FIT_MIN_VIDEO_BPS,
+    quality,
+    suggestHeight,
+    suggestSeconds: suggestBps > 0 ? usableBits / suggestBps : 0,
+  };
+}
+
+export type OutputQuality = 'fit' | 'high' | 'medium' | 'low';
+
+export function normalizeOutputQuality(value: unknown): OutputQuality {
+  if (value === 'fit' || value === 'high' || value === 'medium' || value === 'low') { return value; }
+  return value === 'min' ? 'low' : 'fit';
+}
+
+export function shouldRetryFit(quality: RenderQuality, size: number, targetBytes: number, attempt: number): boolean {
+  return quality === 'fit' && attempt === 0 && size > targetBytes;
+}
+
+export function resultStatus(
+  size: number, current: boolean, maxSizeBytes: number, formatBytes: (bytes: number) => string,
+): { state: 'fits' | 'over' | 'stale', text: string } {
+  if (!current) { return { state: 'stale', text: 'Out of date, process again' }; }
+  if (maxSizeBytes > 0 && size > maxSizeBytes) {
+    return { state: 'over', text: `${formatBytes(size)}, over the ${formatBytes(maxSizeBytes)} limit` };
+  }
+  return { state: 'fits', text: maxSizeBytes > 0 ? `${formatBytes(size)}, fits` : formatBytes(size) };
+}
+
+export function fitAdvice(
+  fit: { quality: FitQuality, suggestSeconds: number, suggestHeight: number },
+  sourceHeight: number, keepAudio: boolean, formatSeconds: (seconds: number) => string,
+): { level: 'soft' | 'poor', text: string } | null {
+  if (fit.quality !== 'soft' && fit.quality !== 'poor') { return null; }
+  const keep = fit.suggestHeight >= sourceHeight ? 'full size' : `${fit.suggestHeight}p`;
+  const audio = keepAudio && fit.quality === 'poor' ? ' or strip audio' : '';
+  return {
+    level: fit.quality,
+    text: `Will look ${fit.quality}. Clip under ${formatSeconds(Math.floor(fit.suggestSeconds))}${audio} to keep ${keep}.`,
+  };
+}
+
+export function canReuseRender(
+  last: { file: { size: number }, signature: string } | null, signature: string,
+  quality: RenderQuality, fitTargetBytes: number,
+): boolean {
+  if (!last || last.signature !== signature) { return false; }
+  return quality !== 'fit' || last.file.size <= fitTargetBytes;
+}
+
+export function resolveFitTargetMB(storedMB: number, maxSizeBytes: number): number {
+  const limitMB = maxSizeBytes > 0 ? Math.round((maxSizeBytes / 1048576) * 100) / 100 : 0;
+  if (!(storedMB > 0)) { return limitMB || 4; }
+  return limitMB ? Math.min(storedMB, limitMB) : storedMB;
+}
+
+export function sourceVideoBps(fileSize: number, duration: number, sourceHasAudio: boolean): number {
+  if (!(fileSize > 0 && duration > 0 && Number.isFinite(duration))) { return 0; }
+  return Math.max(0, (fileSize * 8) / duration - (sourceHasAudio ? AUDIO_BPS : 0));
+}
+
+export function renderSettings(
+  width: number, height: number, quality: RenderQuality, opts: {
+    clippedSeconds: number, fitTargetBytes?: number, keepAudio: boolean, calibration?: number, sourceBps?: number,
+  },
+) {
+  const base = quality === 'fit'
+    ? fitSettings(width, height, opts.clippedSeconds, opts.fitTargetBytes || 0, opts.keepAudio, opts.calibration,
+        opts.sourceBps)
+    : { ...exportSettings(width, height, quality), reachable: true, quality: 'full' as FitQuality, suggestHeight: 0, suggestSeconds: 0 };
+  if (!(opts.sourceBps && opts.sourceBps > 0 && width > 0 && height > 0)) { return base; }
+  const pixelRatio = (base.width * base.height) / (width * height);
+  const sourceCap = Math.max(FIT_MIN_VIDEO_BPS, Math.round(opts.sourceBps * pixelRatio * SOURCE_HEADROOM));
+  return { ...base, videoBps: Math.min(base.videoBps, sourceCap) };
+}
+
+export function estimateRenderBytes(videoBps: number, audioBps: number, clippedSeconds: number): number {
+  return Math.round(((videoBps + audioBps) / 8) * clippedSeconds);
+}
+
+const SIZE_HISTORY_LENGTH = 5;
+
+export function pushSizeRatio(history: number[] | undefined, ratio: number): number[] {
+  const clamped = Math.min(4, Math.max(0.25, ratio));
+  return [...(Array.isArray(history) ? history : []), clamped].slice(-SIZE_HISTORY_LENGTH);
+}
+
+export function sizeCorrection(history: number[] | undefined): number {
+  const values = (Array.isArray(history) ? history : []).filter(value => value > 0).sort((a, b) => a - b);
+  if (!values.length) { return 1; }
+  const mid = values.length >> 1;
+  return values.length % 2 ? values[mid] : (values[mid - 1] + values[mid]) / 2;
 }
 
 export function exportSignature(opts: {
@@ -72,8 +187,7 @@ export function exportSignature(opts: {
   return JSON.stringify({
     regions: opts.regions
       .filter(region => region.end - region.start > 0)
-      .map(region => [region.start, region.end])
-      .sort((a, b) => a[0] - b[0]),
+      .map(region => [region.start, region.end]),
     captions: opts.captions.map(caption =>
       [caption.start, caption.end, caption.text, caption.y, caption.size]),
     keepAudio: opts.keepAudio,
@@ -125,8 +239,7 @@ export function exportClips(opts: DogiriExportOptions): DogiriExportJob {
   const promise = (async () => {
     const regions = opts.regions
       .map(region => ({ ...region }))
-      .filter(region => region.end - region.start > 0)
-      .sort((a, b) => a.start - b.start);
+      .filter(region => region.end - region.start > 0);
     if (!regions.length) { throw new Error('No clips to export.'); }
     const total = regions.reduce((sum, region) => sum + (region.end - region.start), 0);
 
@@ -153,10 +266,13 @@ export function exportClips(opts: DogiriExportOptions): DogiriExportJob {
       });
       if (!(video.videoWidth && video.videoHeight)) { throw new Error('Video has no visible frames.'); }
 
-      const settings = opts.quality === 'fit'
-        ? fitSettings(video.videoWidth, video.videoHeight, total, opts.fitTargetBytes || 0,
-            opts.keepAudio, opts.fitCalibration)
-        : exportSettings(video.videoWidth, video.videoHeight, opts.quality);
+      const settings = renderSettings(video.videoWidth, video.videoHeight, opts.quality, {
+        clippedSeconds: total,
+        fitTargetBytes: opts.fitTargetBytes,
+        keepAudio: opts.keepAudio,
+        calibration: opts.fitCalibration,
+        sourceBps: opts.sourceVideoBps,
+      });
       const canvas = document.createElement('canvas');
       canvas.width = settings.width;
       canvas.height = settings.height;
@@ -174,9 +290,8 @@ export function exportClips(opts: DogiriExportOptions): DogiriExportJob {
         video.currentTime = time;
       });
 
-      const drawFrame = () => {
+      const drawFrame = (time: number) => {
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        const time = video.currentTime;
         for (const caption of opts.captions) {
           if (time < caption.start || time >= caption.end) { continue; }
           const px = Math.max(12, Math.round(canvas.height * SIZE_FRACTIONS[caption.size]));
@@ -270,8 +385,8 @@ export function exportClips(opts: DogiriExportOptions): DogiriExportJob {
       const chunks: Blob[] = [];
       recorder.addEventListener('dataavailable', e => { if (e.data?.size) { chunks.push(e.data); } });
 
-      const drawAndCapture = () => {
-        drawFrame();
+      const drawAndCapture = (outputTime: number) => {
+        drawFrame(outputTime);
         captureFrame?.();
       };
 
@@ -290,7 +405,7 @@ export function exportClips(opts: DogiriExportOptions): DogiriExportJob {
         if (cancelled) { break; }
         await seekTo(region.start);
         if (cancelled) { break; }
-        drawAndCapture();
+        drawAndCapture(done);
         await playCurrentRegion();
         if (i === 0) { recorder.start(); } else { recorder.resume(); }
         let lastTime = -1;
@@ -304,7 +419,7 @@ export function exportClips(opts: DogiriExportOptions): DogiriExportJob {
           }
           lastTime = video.currentTime;
           stalledTicks = 0;
-          drawAndCapture();
+          drawAndCapture(done + Math.max(0, video.currentTime - region.start));
           opts.onProgress?.(Math.min(1, (done + (video.currentTime - region.start)) / total));
         }
         video.pause();

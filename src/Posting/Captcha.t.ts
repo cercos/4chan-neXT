@@ -3,10 +3,13 @@ import $ from "../platform/$";
 import QR from "./QR";
 import Notice from "../classes/Notice";
 import { stepHorizontal, stepVertical } from "./CaptchaKeyNav";
-import { isStripTask } from "./CaptchaStyles";
-import { browserSolveTasks, solverReady, warmBrowserSolver } from "./CaptchaBrowserSolver";
+import { applyCaptchaStyleClass, captchaNarration, crumbPlan, effectiveCaptchaStyle, invisibleReveal, normalizeCaptchaStyle, showsCrumbs, type CaptchaStyle, isStripTask } from "./CaptchaStyles";
+import { browserSolveTasks, solverReady, warmBrowserSolver, type SolveResult } from "./CaptchaBrowserSolver";
 import { extraSolver } from "./CaptchaExtraSolver";
+import { cloudSolveTasks } from "./CaptchaCloudSolver";
+import { advanceSure } from "./CaptchaSolverLogic";
 import CaptchaTrainingLog from "./CaptchaTrainingLog";
+import { parseWaitSeconds } from "./CaptchaWaitLogic";
 
 type AutoSolver = string;
 
@@ -38,6 +41,7 @@ const captchaStatusIcons = {
 };
 
 const CaptchaT = {
+  lastSolverNotice: '' as string,
   init() {
     if (d.cookie.indexOf('pass_enabled=1') >= 0) { return; }
     if (!(this.isEnabled = !!$('#t-root') || !$.id('postForm'))) { return; }
@@ -73,20 +77,20 @@ const CaptchaT = {
       return;
     }
     this.patchFormatter(TCaptcha);
-    this.setStacked(!!Conf['Stacked TCaptcha'], TCaptcha);
+    this.setStacked(!!Conf['Enhanced Captcha'], TCaptcha);
 
     if (!this.nodes.container) {
       this.nodes.container = $.el('div', {className: 'captcha-container'});
       $.prepend(this.nodes.root, this.nodes.container);
       this.currentThread = this.getThread();
       TCaptcha.init(this.nodes.container, this.currentThread.boardID, +this.currentThread.threadID);
-      this.setStacked(!!Conf['Stacked TCaptcha'], TCaptcha);
-      TCaptcha.setErrorCb?.(() => {});
+      this.setStacked(!!Conf['Enhanced Captcha'], TCaptcha);
+      TCaptcha.setErrorCb?.((message: string) => this.onServiceError(message));
       if (Conf['Auto-load captcha'] || this.pendingSubmitIntent) {
         TCaptcha.load(this.currentThread.boardID, this.currentThread.threadID);
         this.setState('loading');
       }
-    } else if (Conf['Auto-load captcha'] && Conf['Stacked TCaptcha']) {
+    } else if (Conf['Auto-load captcha'] && Conf['Enhanced Captcha']) {
       $('#t-load', this.nodes.container)?.click();
       this.setState('loading');
     }
@@ -95,6 +99,9 @@ const CaptchaT = {
     this.ensureQrFocusHook();
     this.ensureStatusNode();
     this.ensureProgressNode();
+    this.ensureCrumbsNode();
+    this.ensureStyleChangeHook();
+    this.loadTipDismissed();
     if (!this.cachedButtons?.length) {
       this.setState('idle');
       this.updateProgress();
@@ -320,7 +327,11 @@ const CaptchaT = {
     this.expiryTimer = setTimeout(() => {
       const TCaptcha = getTCaptcha();
       if (TCaptcha?.challengeIdNode?.value === token && this.nodes?.container) {
-        this.setStatusMessage('Captcha expired \u2014 a new one loads when you post', 'expired');
+        if (this.currentStyle() === 'invisible') {
+          this.expireChallenge();
+        } else {
+          this.setStatusMessage('Captcha expired \u2014 a new one loads when you post', 'expired');
+        }
       }
     }, Math.max(0, ms - EXPIRY_MARGIN_MS));
   },
@@ -376,35 +387,80 @@ const CaptchaT = {
     root.classList.add(`captcha-t-state-${state}`);
     const container = this.nodes?.container;
     if (!container) { return; }
-    const borderColors = {
-      idle: '#8ca0b5',
-      loading: '#6f93b8',
-      ready: '#8ca0b5',
-      complete: '#2c9c47',
-      failed: '#cf4a4a',
-      expired: '#d0a64d',
-    };
-    const showBorder = state === 'failed' || state === 'expired';
-    const borderColor = borderColors[state] || borderColors.idle;
     const loadButton = $('#t-load', container);
     container.style.border = '2px solid transparent';
     container.style.borderRadius = '4px';
-    container.style.transition = 'border-color .2s ease';
     if (loadButton) {
-      loadButton.style.border = showBorder ? `2px solid ${borderColor}` : '';
+      loadButton.style.border = '';
       loadButton.style.borderRadius = '4px';
       loadButton.style.transition = 'border-color .2s ease';
-      loadButton.style.opacity = showBorder ? '1' : '';
+      loadButton.style.opacity = '';
+    }
+    const invisible = this.currentStyle() === 'invisible';
+    this.showSubmitBadge(null);
+    if (invisible && state === 'loading') {
+      this.setSolverBadge('solving', 0, 0, 0, this.pendingSubmitIntent ? 'Getting a captcha, will post once it\u2019s solved' : 'Getting a captcha\u2026');
+      this.applyAdaptiveTextColors();
+      this.syncReveal();
+      return;
+    }
+    if (invisible && state === 'idle') {
+      this.setStatusMessage(this.invisibleTipDismissed ? '' : 'Captcha loads and solves when you post', 'idle');
+      if (!this.invisibleTipDismissed) { this.addTipDismiss(); }
+      this.applyAdaptiveTextColors();
+      this.syncReveal();
+      return;
     }
     this.setStatusMessage({
       idle: '',
-      loading: '',
+      loading: this.pendingSubmitIntent ? 'Getting a captcha, will post once it\u2019s solved' : '',
       ready: '',
-      complete: '',
+      complete: captchaNarration(this.currentStyle(), 'complete'),
       failed: 'Failed.',
-      expired: 'Expired.',
+      expired: invisible ? '' : 'Expired.',
     }[state] || '', state);
     this.applyAdaptiveTextColors();
+    this.syncReveal();
+  },
+
+  invisibleTipDismissed: false,
+  invisibleTipLoaded: false,
+
+  loadTipDismissed() {
+    if (this.invisibleTipLoaded) { return; }
+    this.invisibleTipLoaded = true;
+    $.get({ 'Invisible Captcha Tip Dismissed': false }, (items: Record<string, any>) => {
+      if (!items['Invisible Captcha Tip Dismissed']) { return; }
+      this.invisibleTipDismissed = true;
+      const hint = this.nodes?.container ? $('.fourchanx-captcha-load-hint', this.nodes.container) : null;
+      if (hint?.querySelector('.fourchanx-captcha-tip-x')) { this.setStatusMessage('', 'idle'); }
+      this.syncReveal();
+    });
+  },
+
+  addTipDismiss() {
+    const hint = this.nodes?.container ? $('.fourchanx-captcha-load-hint', this.nodes.container) : null;
+    if (!hint) { return; }
+    const x = $.el('button', { type: 'button', className: 'fourchanx-captcha-tip-x', textContent: '\u00d7', title: 'Got it, don\u2019t show this again' });
+    x.addEventListener('click', (e: MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.invisibleTipDismissed = true;
+      $.set('Invisible Captcha Tip Dismissed', true);
+      this.setStatusMessage('', 'idle');
+      this.syncReveal();
+    });
+    $.add(hint, x);
+  },
+
+  syncReveal() {
+    const root = $('#qr');
+    if (!root) { return; }
+    const reveal = invisibleReveal(this.currentStyle(), this.solving, !!this.cachedButtons?.length);
+    root.classList.toggle('fourchanx-captcha-reveal', reveal);
+    const tipShowing = !this.invisibleTipDismissed && root.classList.contains('captcha-t-state-idle');
+    root.classList.toggle('fourchanx-captcha-collapsed', this.currentStyle() === 'invisible' && !reveal && !tipShowing);
+    if (this.currentStyle() !== 'invisible') { this.showSubmitBadge(null); }
   },
 
   ensureLoadButtonHook() {
@@ -431,6 +487,22 @@ const CaptchaT = {
       if (e.target.closest('input, textarea, select, button, a, label, [contenteditable]')) { return; }
       if (!this.cachedButtons?.length && !this.reviewCrumbs().length) { return; }
       this.nodes.root.focus({preventScroll: true});
+    });
+  },
+
+  ensureStyleChangeHook() {
+    if (this.styleChangeHooked) { return; }
+    this.styleChangeHooked = true;
+    $.on(d, 'StackedCaptchaStyleChanged', () => {
+      const TCaptcha = getTCaptcha();
+      if (!this.isEnabled || !TCaptcha || !this.nodes?.container) { return; }
+      this.setStacked(!!Conf['Enhanced Captcha'], TCaptcha);
+      if (!Conf['Enhanced Captcha']) { return; }
+      if (TCaptcha.tasks?.length && TCaptcha.taskId >= TCaptcha.tasks.length) {
+        this.showReview(TCaptcha);
+      } else {
+        this.renderCrumbs(TCaptcha);
+      }
     });
   },
 
@@ -497,6 +569,93 @@ const CaptchaT = {
     decoder.innerHTML = `${text || ''}`;
     return decoder.value;
   },
+
+  setSolverBadge(kind: 'solving' | 'solved' | 'partial', pct: number, filled: number, total: number, title: string) {
+    const container = this.nodes?.container;
+    const statusNode = container ? $('.fourchanx-captcha-load-hint', container) : null;
+    if (!statusNode) { return; }
+    for (const name of ['idle', 'loading', 'ready', 'complete', 'failed', 'expired']) {
+      statusNode.classList.remove(`state-${name}`);
+    }
+    statusNode.classList.add(`state-${kind === 'solving' ? 'loading' : kind === 'solved' ? 'complete' : 'ready'}`);
+    const r = 7, c = 2 * Math.PI * r;
+    const frac = kind === 'partial' && total ? filled / total : 1;
+    const badge = $.el('span', { className: `fourchanx-captcha-badge ${kind}`, title });
+    badge.innerHTML =
+      `<svg viewBox="0 0 18 18" width="16" height="16" aria-hidden="true">` +
+      `<circle class="track" cx="9" cy="9" r="${r}"/>` +
+      `<circle class="ring" cx="9" cy="9" r="${r}" style="stroke-dasharray:${(c * frac).toFixed(2)} ${c.toFixed(2)};--c:${c.toFixed(2)}"/>` +
+      (kind === 'solved' ? `<path class="tick" d="M5.6 9.3l2.2 2.2 4.6-4.8"/>` : kind === 'partial' ? `<text class="q" x="9" y="12.2" text-anchor="middle">?</text>` : '') +
+      `</svg>`;
+    const label = kind === 'solved' ? (pct >= 0 ? `${pct}%` : '') : kind === 'partial' ? `${total - filled} to pick` : '';
+    if (label) { $.add(badge, $.el('span', { className: 'fourchanx-captcha-badge-text', textContent: label })); }
+    statusNode.replaceChildren(badge);
+    this.applyAdaptiveTextColors();
+    if (this.currentStyle() === 'invisible') { this.showSubmitBadge(badge.cloneNode(true) as HTMLElement); }
+  },
+
+  onCaptchaWait(seconds: number) {
+    this.showSubmitBadge(null);
+    if (!(seconds > 0) || !this.pendingSubmitIntent) { return; }
+    QR.cooldown.addCaptchaWait(seconds);
+    QR.cooldown.auto = true;
+    QR.status();
+  },
+
+  onServiceError(message: string) {
+    if (!message) { return; }
+    this.setState('failed');
+    this.setStatusMessage(message, 'failed');
+    this.showSubmitBadge(null);
+    const seconds = parseWaitSeconds(message);
+    if (seconds > 0) {
+      this.onCaptchaWait(seconds);
+      return;
+    }
+    this.pendingSubmitIntent = false;
+    QR.cooldown.auto = false;
+    QR.status();
+    QR.error(message);
+  },
+
+  showSubmitBadge(badge: HTMLElement | null) {
+    const button = QR.nodes?.status as HTMLInputElement | undefined;
+    let overlay = $('.fourchanx-qr-submit-badge', $('#qr') || d.body) as HTMLElement | null;
+    if (!badge || !button || !button.isConnected || QR.cooldown.seconds > 0) {
+      clearTimeout(this.submitBadgeTimer);
+      overlay?.remove();
+      return;
+    }
+    const parent = button.parentElement;
+    if (!parent) { return; }
+    if (!overlay) {
+      overlay = $.el('span', { className: 'fourchanx-qr-submit-badge' });
+      $.after(button, overlay);
+    }
+    if (getComputedStyle(parent).position === 'static') { parent.style.position = 'relative'; }
+    const cs = getComputedStyle(button);
+    overlay.style.left = `${button.offsetLeft}px`;
+    overlay.style.top = `${button.offsetTop}px`;
+    overlay.style.width = `${button.offsetWidth}px`;
+    overlay.style.height = `${button.offsetHeight}px`;
+    overlay.style.background = cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' ? cs.backgroundColor : cs.backgroundImage !== 'none' ? '' : getComputedStyle(parent).backgroundColor;
+    overlay.style.backgroundImage = cs.backgroundImage;
+    overlay.style.borderRadius = cs.borderRadius;
+    overlay.style.color = cs.color;
+    overlay.title = badge.title;
+    overlay.classList.remove('leaving');
+    overlay.replaceChildren(badge);
+    clearTimeout(this.submitBadgeTimer);
+    if (badge.classList.contains('solved')) {
+      const shown = overlay;
+      this.submitBadgeTimer = setTimeout(() => {
+        shown.classList.add('leaving');
+        this.submitBadgeTimer = setTimeout(() => { if (shown.classList.contains('leaving')) { shown.remove(); } }, 300);
+      }, 2200);
+    }
+  },
+
+  submitBadgeTimer: 0 as any,
 
   plainStatusMessage(text: string) {
     const html = document.createElement('div');
@@ -713,8 +872,8 @@ const CaptchaT = {
       descriptionHTML = '<div id="t-desc"></div>';
     }
 
-    const imageHTMLs = (task.items || []).map((bitmap: string) =>
-      `<button type="button" class="tcaptcha-image">
+    const imageHTMLs = (task.items || []).map((bitmap: string, i: number) =>
+      `<button type="button" class="tcaptcha-image"${i < 9 ? ` data-key="${i + 1}"` : ''}>
         <img src="data:image/png;base64,${bitmap}" alt="">
       </button>`
     ).join('');
@@ -726,6 +885,7 @@ const CaptchaT = {
     this.crumbHighlightIndex = -1;
     this.initializeEventHandler(container, TCaptcha);
     TCaptcha.taskNode = container;
+    this.ensureCrumbsNode();
     this.renderCrumbs(TCaptcha);
     this.applyAdaptiveTextColors();
     if (hadFocus) { this.restoreFocus(); }
@@ -755,6 +915,8 @@ const CaptchaT = {
   prefersDarkListener: null as any,
   keyHandlerInstalled: false,
   formatterPatched: false,
+  styleChangeHooked: false,
+  solving: false,
 
   // Auto-submit the post when "Post on Captcha Completion" is on and the captcha
   // is satisfied -- whether that's a solved challenge or 4chan reporting that no
@@ -834,38 +996,136 @@ const CaptchaT = {
   solverChoice(): AutoSolver | null {
     const v = Conf['Captcha Solver'];
     if (extraSolver && v === extraSolver.id) { return v; }
-    return v === 'browser' ? v : null;
+    return v === 'browser' || v === 'cloud' ? v : null;
   },
 
-  async autoSolve(TCaptcha: any, challenge: any, solver: AutoSolver) { // loose: vendor TCaptcha global/challenge are typed any
-    const token = challenge?.challenge;
-    const isStale = () =>
-      TCaptcha.challengeIdNode?.value !== token ||
-      TCaptcha.tasks !== challenge.tasks ||
-      this.answeredCount() > 0 ||
-      this.editingIndex != null;
-    this.setStatusMessage('Auto-solving\u2026', 'loading');
-    let result;
+  solvingTimer: 0 as any,
+
+  showSolving(label: string) {
+    this.hideSolving();
+    const container = $('#t-task', this.nodes?.container);
+    if (!container) { return; }
+    const text = $.el('span', { className: 'captcha-solving-text', textContent: label });
+    const overlay = $.el('div', { className: 'captcha-solving' });
+    $.add(overlay, [$.el('span', { className: 'captcha-solving-ring' }), text]);
+    $.add(container, overlay);
+    const started = Date.now();
+    this.solvingTimer = setInterval(() => {
+      if (!overlay.isConnected) { this.hideSolving(); return; }
+      const secs = Math.floor((Date.now() - started) / 1000);
+      if (secs >= 3) { text.textContent = `${label} ${secs}s`; }
+    }, 1000);
+  },
+
+  hideSolving() {
+    clearInterval(this.solvingTimer);
+    this.solvingTimer = 0;
+    this.nodes?.container?.querySelectorAll('.captcha-solving').forEach((el: Element) => el.remove());
+  },
+
+  async runSolver(solver: AutoSolver, challenge: any): Promise<{result: SolveResult, used: AutoSolver}> { // loose: vendor TCaptcha challenge
+    if (extraSolver && solver === extraSolver.id) { return { result: await extraSolver.solve(challenge), used: solver }; }
+    if (solver !== 'cloud') { return { result: await browserSolveTasks(challenge), used: 'browser' }; }
     try {
-      result = extraSolver && solver === extraSolver.id ? await extraSolver.solve(challenge) : await browserSolveTasks(challenge);
+      return { result: await cloudSolveTasks(challenge), used: 'cloud' };
+    } catch (err) {
+      if (!await solverReady().catch(() => false)) { throw err; }
+      console.warn('[Captcha Solver: cloud] falling back to the Browser solver', err);
+      this.showSolving('Cloud unavailable, solving in your browser\u2026');
+      return { result: await browserSolveTasks(challenge), used: 'browser' };
+    }
+  },
+
+  async solveWithStatus(challenge: any, solver: AutoSolver, isStale: () => boolean): Promise<SolveResult | null> { // loose: vendor TCaptcha challenge
+    const token = challenge?.challenge;
+    this.setSolverBadge('solving', 0, 0, 0, 'Auto-solving\u2026');
+    this.showSolving('Solving\u2026');
+    this.solving = true;
+    this.syncReveal();
+    let result: SolveResult, used: AutoSolver;
+    try {
+      ({ result, used } = await this.runSolver(solver, challenge));
     } catch (err: any) { // loose: any thrown value
       console.warn(`[Captcha Solver: ${solver}]`, err);
       const blocked = /Content Security Policy|unsafe-eval/i.test(err?.message || '');
       const message = blocked ? 'Reload the page to start the Browser solver' : (err?.message || 'Captcha solver failed');
-      if (!isStale()) { this.setStatusMessage(message, 'failed'); }
-      return;
+      if (!isStale()) {
+        this.setStatusMessage('Auto-solve failed', 'failed');
+        if (message !== this.lastSolverNotice) {
+          this.lastSolverNotice = message;
+          new Notice('warning', message, 15);
+        }
+      }
+      return null;
+    } finally {
+      this.hideSolving();
+      this.solving = false;
+      this.syncReveal();
     }
-    console.log(`[Captcha Solver: ${solver}]`, result.answer, 'confidence', result.confidence);
-    CaptchaTrainingLog.noteSolverAnswer(token, result.answer, result.confidence, solver);
+    const logAs = extraSolver && used === extraSolver.id ? (extraSolver.logAs || used) : used;
+    console.log(`[Captcha Solver: ${used}]`, result.answer, 'confidence', result.confidence);
+    CaptchaTrainingLog.noteSolverAnswer(token, result.answer, result.confidence, used === 'cloud' ? 'browser' : logAs);
     const root: HTMLElement | undefined = this.nodes?.root;
     if (root) {
       root.dataset.solverChallenge = token;
-      root.dataset.solver = solver;
+      root.dataset.solver = used === 'cloud' ? 'server' : logAs;
       root.dataset.solverAnswer = result.answer;
       root.dataset.solverConfidence = String(result.confidence);
       root.dataset.solverTaskConfidence = JSON.stringify(result.taskConfidence || []);
     }
-    if (isStale()) { return; }
+    return isStale() ? null : result;
+  },
+
+  nativePlan: null as null | {token: string, tasks: any[], picks: (number | null)[]}, // loose: vendor TCaptcha task objects
+
+  async autoSolveNative(TCaptcha: any, challenge: any, solver: AutoSolver) { // loose: vendor TCaptcha global/challenge are typed any
+    const token = challenge?.challenge;
+    const isStale = () =>
+      TCaptcha.challengeIdNode?.value !== token ||
+      TCaptcha.tasks !== challenge.tasks ||
+      TCaptcha.taskId !== 0 ||
+      !!TCaptcha.respNode?.value;
+    const result = await this.solveWithStatus(challenge, solver, isStale);
+    if (!result) { return; }
+    const picks = result.choices.map((c, i) =>
+      c != null && (result.taskConfidence?.[i] ?? 1) >= LOCAL_AUTO_POST_CONFIDENCE ? c : null);
+    if (!picks.some(c => c != null)) {
+      this.setStatusMessage('Solver unsure, solve this one manually', 'ready');
+      return;
+    }
+    this.nativePlan = { token, tasks: challenge.tasks, picks };
+    this.continueNative(TCaptcha);
+  },
+
+  continueNative(TCaptcha: any) { // loose: vendor TCaptcha global is typed any
+    const plan = this.nativePlan;
+    if (!plan || TCaptcha.challengeIdNode?.value !== plan.token || TCaptcha.tasks !== plan.tasks) { return; }
+    const total = plan.picks.length;
+    const step = advanceSure(plan.picks, TCaptcha.taskId, TCaptcha.respNode?.value ?? '');
+    if (!step) { this.nativePlan = null; return; }
+    const i = step.taskId;
+    TCaptcha.respNode.value = step.response;
+    if (i >= total) {
+      this.nativePlan = null;
+      if (TCaptcha.nextNode) { TCaptcha.nextNode.disabled = true; }
+      TCaptcha.taskId = total;
+      TCaptcha.toggleSlider?.(false);
+      TCaptcha.__fourchanXOriginal.setTaskNodeContent.call(TCaptcha, 'Done.');
+      this.setStatusMessage('Solved, ready to post', 'complete');
+      return;
+    }
+    if (i !== TCaptcha.taskId) { TCaptcha.__fourchanXOriginal.setTaskId.call(TCaptcha, i); }
+    this.setStatusMessage(`Step ${i + 1} of ${total}: solver unsure, solve it manually`, 'ready');
+  },
+
+  async autoSolve(TCaptcha: any, challenge: any, solver: AutoSolver) { // loose: vendor TCaptcha global/challenge are typed any
+    const isStale = () =>
+      TCaptcha.challengeIdNode?.value !== challenge?.challenge ||
+      TCaptcha.tasks !== challenge.tasks ||
+      this.answeredCount() > 0 ||
+      this.editingIndex != null;
+    const result = await this.solveWithStatus(challenge, solver, isStale);
+    if (!result) { return; }
 
     const picks = result.choices.map((c, i) =>
       c != null && (result.taskConfidence?.[i] ?? 1) >= LOCAL_AUTO_POST_CONFIDENCE ? c : null);
@@ -888,11 +1148,14 @@ const CaptchaT = {
         return;
       }
       this.showReview(TCaptcha);
-      this.setStatusMessage(sure ? `${note} \u2014 ready to post` : `${note} \u2014 check the answers, then post`, 'complete');
+      this.setSolverBadge('solved', Math.round(result.confidence * 100), filled, total,
+        `Solved ${filled}/${total} \u00b7 confidence ${conf} \u00b7 ${sure ? 'ready to post' : 'check the answers, then post'}`);
     } else {
       TCaptcha.setTaskId(next);
       this.createImageGrid(TCaptcha);
-      this.setStatusMessage(`${note} \u2014 pick the ${total - filled === 1 ? 'missing answer' : `${total - filled} missing answers`}`, 'ready');
+      const left = picks.map((p, i) => (p == null ? i + 1 : null)).filter((n) => n != null);
+      this.setSolverBadge('partial', Math.round(result.confidence * 100), filled, total,
+        `Solved ${filled}/${total} \u00b7 the solver wasn\u2019t sure about step${left.length === 1 ? '' : 's'} ${left.join(', ')}, pick ${left.length === 1 ? 'it' : 'them'} yourself`);
     }
   },
 
@@ -982,30 +1245,126 @@ const CaptchaT = {
     this.setState('complete');
     const taskNode = $('#t-task', this.nodes.container);
     if (taskNode) { taskNode.replaceChildren(); }
-    this.setStatusMessage('Click an answer to change it, or post.', 'complete');
+    this.setStatusMessage(captchaNarration(this.currentStyle(), 'review'), 'complete');
+    if (this.currentStyle() === 'invisible') {
+      const total = TCaptcha.tasks.length;
+      this.setSolverBadge('solved', -1, total, total, 'Solved, ready to post');
+    }
     this.updateProgress(TCaptcha);
+    this.ensureCrumbsNode();
     this.renderCrumbs(TCaptcha);
     this.applyAdaptiveTextColors();
     if (hadFocus) { this.restoreFocus(); }
   },
 
+  currentStyle(): CaptchaStyle {
+    const style = effectiveCaptchaStyle(normalizeCaptchaStyle(Conf['Stacked TCaptcha Style']), !!this.solverChoice());
+    return style === 'invisible' && $('#qr')?.hasAttribute('data-captcha-keep-visible') ? 'stack' : style;
+  },
+
+  ensureCrumbsNode() {
+    const container = this.nodes?.container;
+    if (!container) { return; }
+    const ctrl = $('#t-ctrl', container);
+    if (!ctrl || $('.fourchanx-captcha-crumbs', ctrl)) { return; }
+    $.add(ctrl, $.el('span', {className: 'fourchanx-captcha-crumbs'}));
+  },
+
   renderCrumbs(TCaptcha: any) { // loose: vendor TCaptcha global is typed any
-    if (!this.nodes?.container) { return; }
+    const container = this.nodes?.container;
+    if (!container) { return; }
     const hadFocus = this.qrHasFocus();
-    this.renderAnswerStack(TCaptcha, true);
+    const style = this.currentStyle();
+    this.renderAnswerStack(TCaptcha, style === 'stack');
+    const crumbs = $('.fourchanx-captcha-crumbs', container);
+    crumbs?.replaceChildren();
+    this.syncReveal();
+    if (!showsCrumbs(style) || !crumbs) {
+      if (hadFocus) { this.restoreFocus(); }
+      return;
+    }
+    const history = this.answerHistory || [];
+    const plan = crumbPlan(history, TCaptcha?.tasks?.length || 0, TCaptcha?.taskId ?? 0, this.editingIndex);
+    for (const { index: i, state } of plan) {
+      const chip = $.el('button', { type: 'button', className: 'fourchanx-captcha-crumb' });
+      const answered = state === 'answered' || (state === 'editing' && history[i] != null);
+      const src = state === 'missing' ? null : this.taskChipImage(TCaptcha.tasks?.[i], answered ? history[i] : null);
+      if (style === 'dots') {
+        chip.classList.add('fourchanx-captcha-crumb--dot');
+        if (answered) { chip.classList.add('answered'); }
+        if (src) {
+          const pop = $.el('span', {className: 'fourchanx-captcha-dot-pop'});
+          pop.appendChild($.el('img', {src, alt: ''}));
+          chip.appendChild(pop);
+        }
+      } else if (src) {
+        chip.appendChild($.el('img', {src, alt: ''}));
+      } else {
+        chip.textContent = state === 'missing' ? '?' : `${i + 1}`;
+        chip.classList.add('numbered');
+      }
+      if (state === 'editing') {
+        chip.classList.add('editing');
+        chip.title = `Click to stop editing answer ${i + 1}`;
+        chip.addEventListener('click', () => this.editAnswer(i, TCaptcha));
+      } else if (state === 'current') {
+        chip.classList.add('current');
+        chip.title = `Solving step ${i + 1}`;
+      } else if (state === 'missing') {
+        chip.classList.add('missing');
+        chip.title = `Answer ${i + 1} still needs picking -- click to do it now`;
+        chip.addEventListener('click', () => this.editAnswer(i, TCaptcha));
+      } else {
+        chip.title = `Click to change answer ${i + 1}`;
+        chip.addEventListener('click', () => this.editAnswer(i, TCaptcha));
+      }
+      if (i === this.crumbHighlightIndex) { chip.classList.add('active'); }
+      crumbs.appendChild(chip);
+    }
     if (hadFocus) { this.restoreFocus(); }
+  },
+
+  openStepByKey(index: number, TCaptcha: any): boolean { // loose: vendor TCaptcha global is typed any
+    const total = TCaptcha?.tasks?.length || 0;
+    if (!total || index >= total || !this.answerHistory?.some((a: number | null) => a != null)) { return false; }
+    this.editAnswer(index, TCaptcha);
+    return true;
   },
 
   installStackedKeyHandler(TCaptcha: any) { // loose: vendor TCaptcha global is typed any
     if (this.keyHandlerInstalled) { return; }
     this.keyHandlerInstalled = true;
     document.addEventListener('click', e => {
-      if (this.editingIndex == null) { return; }
       if (!TCaptcha.__fourchanXStackedEnabled || !this.nodes?.container) { return; }
       const target = e.target as Element | null;
-      if (target?.closest?.('#t-task, .fourchanx-captcha-answer')) { return; }
-      this.closeEdit(TCaptcha);
+      if (target?.closest?.('#t-task, .fourchanx-captcha-answer, .fourchanx-captcha-crumb')) { return; }
+      if (this.editingIndex != null) {
+        this.closeEdit(TCaptcha);
+        this.crumbHighlightIndex = -1;
+        this.updateCrumbHighlight();
+      } else if (this.crumbHighlightIndex >= 0) {
+        this.crumbHighlightIndex = -1;
+        this.updateCrumbHighlight();
+      }
     });
+    window.addEventListener('keydown', e => {
+      if (!TCaptcha.__fourchanXStackedEnabled || !/^[1-9]$/.test(e.key) || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) { return; }
+      const ae = document.activeElement;
+      if (ae && ae !== document.body && ae !== document.documentElement) { return; }
+      const qr = $('#qr');
+      const tiles: HTMLElement[] = this.cachedButtons || [];
+      const index = +e.key - 1;
+      if (!qr || qr.hidden || !qr.getClientRects().length) { return; }
+      if (!tiles.length && this.openStepByKey(index, TCaptcha)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
+      if (index >= tiles.length || !tiles[index]?.isConnected) { return; }
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      this.submitCaptchaAnswer(index, TCaptcha);
+    }, true);
     window.addEventListener('keydown', e => {
       if (!TCaptcha.__fourchanXStackedEnabled) { return; }
       if (!this.nodes?.container || !document.body.contains(this.nodes.container)) { return; }
@@ -1068,6 +1427,10 @@ const CaptchaT = {
             return;
           }
         }
+        if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey && this.openStepByKey(+e.key - 1, TCaptcha)) {
+          swallow();
+          return;
+        }
       }
 
       if (e.key === 'Backspace' && this.answerHistory?.length) {
@@ -1129,6 +1492,63 @@ const CaptchaT = {
         #qr.fourchanx-stacked-captcha .fourchanx-captcha-answer-missing { padding: 0 4px; font-size: 12px; color: var(--fourchanx-captcha-warn-text, #d0a64d) !important; -webkit-text-fill-color: var(--fourchanx-captcha-warn-text, #d0a64d) !important; }
         #qr.fourchanx-stacked-captcha .fourchanx-captcha-answer.strip img.fourchanx-captcha-answer-target { width: 44px; height: 44px; outline: none !important; margin-right: 2px; }
         #qr.fourchanx-stacked-captcha #t-desc img { zoom: 1.5; }
+        #qr.fourchanx-stacked-captcha .fourchanx-captcha-crumbs { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; align-items: center; flex: 1 0 100%; margin: 5px 0 0; }
+        #qr.fourchanx-stacked-captcha .fourchanx-captcha-crumbs:empty { display: none; }
+        #qr.fourchanx-stacked-captcha .fourchanx-captcha-crumb { width: 40px; height: 40px; padding: 0; border: 1px solid currentColor; border-radius: 3px; background: none; cursor: pointer; font-size: 13px; line-height: 1; font-weight: bold; opacity: .7; box-sizing: border-box; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; }
+        #qr.fourchanx-stacked-captcha .fourchanx-captcha-crumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        #qr.fourchanx-stacked-captcha .fourchanx-captcha-crumb:hover { opacity: 1; }
+        #qr.fourchanx-stacked-captcha .fourchanx-captcha-crumb.current { opacity: 1; outline: 2px solid var(--xt-variant-accent, #00c06f); cursor: default; }
+        #qr.fourchanx-stacked-captcha .fourchanx-captcha-crumb.editing { opacity: 1; outline: 3px solid var(--xt-variant-accent, #00c06f); outline-offset: -1px; box-shadow: 0 0 6px color-mix(in srgb, var(--xt-variant-accent, #00c06f) 70%, transparent); }
+        #qr.fourchanx-stacked-captcha .fourchanx-captcha-crumb.active { opacity: 1; outline: 3px solid var(--xt-variant-accent, #00c06f); outline-offset: -1px; box-shadow: 0 0 6px color-mix(in srgb, var(--xt-variant-accent, #00c06f) 70%, transparent); }
+        #qr.fourchanx-stacked-captcha .fourchanx-captcha-crumb.missing { opacity: 1; border: 1.5px dashed #d0a64d; color: var(--fourchanx-captcha-warn-text, #d0a64d) !important; -webkit-text-fill-color: var(--fourchanx-captcha-warn-text, #d0a64d) !important; }
+        #qr.fourchanx-captcha-style-stack .fourchanx-captcha-crumbs { display: none !important; }
+        #qr.fourchanx-captcha-style-inline #t-ctrl > *, #qr.fourchanx-captcha-style-dots #t-ctrl > * { order: 4; }
+        #qr.fourchanx-captcha-style-inline #t-ctrl > #t-load, #qr.fourchanx-captcha-style-dots #t-ctrl > #t-load { order: 0; }
+        #qr.fourchanx-captcha-style-inline #t-ctrl > .fourchanx-captcha-load-hint, #qr.fourchanx-captcha-style-dots #t-ctrl > .fourchanx-captcha-load-hint { order: 1; }
+        #qr.fourchanx-captcha-style-inline #t-ctrl > .fourchanx-captcha-crumbs, #qr.fourchanx-captcha-style-dots #t-ctrl > .fourchanx-captcha-crumbs { order: 2; }
+        #qr.fourchanx-captcha-style-inline #t-ctrl > .fourchanx-captcha-progress, #qr.fourchanx-captcha-style-dots #t-ctrl > .fourchanx-captcha-progress { order: 3; }
+        #qr.fourchanx-captcha-style-inline .fourchanx-captcha-load-hint:empty, #qr.fourchanx-captcha-style-dots .fourchanx-captcha-load-hint:empty { flex: 0 0 auto; margin-left: 0; min-height: 0; }
+        #qr.fourchanx-captcha-style-inline .fourchanx-captcha-crumbs { flex: 0 1 auto; margin: 0 0 0 4px; justify-content: flex-start; }
+        #qr.fourchanx-captcha-style-inline #t-ctrl > .fourchanx-captcha-crumbs { order: 1; }
+        #qr.fourchanx-captcha-style-inline #t-ctrl > .fourchanx-captcha-load-hint { order: 2; margin-left: 8px; }
+        #qr.fourchanx-captcha-style-inline .fourchanx-captcha-crumb { width: 24px; height: 24px; font-size: 11px; }
+        #qr.fourchanx-captcha-style-dots .fourchanx-captcha-crumbs { flex: 0 1 auto; margin: 0 4px 0 auto; gap: 6px; }
+        #qr.fourchanx-captcha-style-dots .fourchanx-captcha-progress { margin-left: 0; }
+        #qr.fourchanx-captcha-style-dots .fourchanx-captcha-crumb--dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid currentColor; overflow: visible; position: relative; }
+        #qr.fourchanx-captcha-style-dots .fourchanx-captcha-crumb--dot.answered { background: var(--xt-variant-accent, #00c06f) !important; border-color: var(--xt-variant-accent, #00c06f); }
+        #qr.fourchanx-captcha-style-dots .fourchanx-captcha-crumb--dot.editing, #qr.fourchanx-captcha-style-dots .fourchanx-captcha-crumb--dot.active { outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--xt-variant-accent, #00c06f) 55%, transparent); }
+        #qr.fourchanx-captcha-style-dots .fourchanx-captcha-crumb--dot.current { outline: none; border-color: var(--xt-variant-accent, #00c06f); box-shadow: 0 0 0 2px color-mix(in srgb, var(--xt-variant-accent, #00c06f) 40%, transparent); }
+        #qr.fourchanx-captcha-style-dots .fourchanx-captcha-crumb--dot.missing { border: 1.5px dashed #d0a64d; background: none !important; font-size: 0; }
+        #qr.fourchanx-captcha-style-dots .fourchanx-captcha-dot-pop { display: none; position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); width: 48px; height: 48px; border: 1px solid currentColor; border-radius: 3px; overflow: hidden; background: #fff; z-index: 5; }
+        #qr.fourchanx-captcha-style-dots .fourchanx-captcha-dot-pop img { width: 100%; height: 100%; display: block; }
+        #qr.fourchanx-captcha-style-dots .fourchanx-captcha-crumb--dot:hover .fourchanx-captcha-dot-pop { display: block; }
+        #qr.fourchanx-captcha-style-invisible #t-load, #qr.fourchanx-captcha-style-invisible #t-next, #qr.fourchanx-captcha-style-invisible #t-msg, #qr.fourchanx-captcha-style-invisible .fourchanx-captcha-crumbs, #qr.fourchanx-captcha-style-invisible .fourchanx-captcha-answers, #qr.fourchanx-captcha-style-invisible .captcha-solving { display: none !important; }
+        #qr.fourchanx-captcha-style-invisible:not(.fourchanx-captcha-reveal) #t-task, #qr.fourchanx-captcha-style-invisible:not(.fourchanx-captcha-reveal) #t-desc, #qr.fourchanx-captcha-style-invisible:not(.fourchanx-captcha-reveal) .fourchanx-captcha-progress { display: none !important; }
+        #qr.fourchanx-captcha-style-invisible .fourchanx-captcha-load-hint { margin-left: 0; flex: 1 1 auto; justify-content: center; }
+        #qr.fourchanx-captcha-style-invisible.fourchanx-captcha-reveal #t-task { animation: fourchanx-captcha-reveal .2s ease-out; }
+        @keyframes fourchanx-captcha-reveal { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+        #qr.fourchanx-captcha-style-invisible.fourchanx-captcha-collapsed .captcha-root { display: none !important; }
+        #qr .fourchanx-qr-submit-badge { position: absolute; display: flex; align-items: center; justify-content: center; pointer-events: none; box-sizing: border-box; z-index: 1; }
+        #qr .fourchanx-qr-submit-badge .fourchanx-captcha-badge { font-size: 12px; }
+        #qr .fourchanx-qr-submit-badge { transition: opacity .3s ease; }
+        #qr .fourchanx-qr-submit-badge.leaving { opacity: 0; }
+        #qr .fourchanx-captcha-tip-x { margin-left: 6px; padding: 0 5px; border: 0; background: none; color: inherit; opacity: .55; cursor: pointer; font-size: 14px; line-height: 1; }
+        #qr .fourchanx-captcha-tip-x:hover { opacity: 1; }
+        #qr .fourchanx-captcha-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: bold; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: default; vertical-align: middle; }
+        #qr .fourchanx-captcha-badge svg { flex: none; overflow: visible; }
+        #qr .fourchanx-captcha-badge circle { fill: none; stroke-width: 2; }
+        #qr .fourchanx-captcha-badge .track { stroke: color-mix(in srgb, currentColor 20%, transparent); }
+        #qr .fourchanx-captcha-badge .ring { stroke: var(--xt-variant-accent, #2c9c47); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 9px 9px; }
+        #qr .fourchanx-captcha-badge.solving .ring { stroke-dasharray: 11 44 !important; animation: fourchanx-badge-spin .8s linear infinite; }
+        #qr .fourchanx-captcha-badge.solved .ring { stroke-dashoffset: var(--c); animation: fourchanx-badge-draw .45s ease-out forwards; }
+        #qr .fourchanx-captcha-badge.partial .ring { stroke: #d0a64d; }
+        #qr .fourchanx-captcha-badge .tick { fill: none; stroke: var(--xt-variant-accent, #2c9c47); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 12; stroke-dashoffset: 12; animation: fourchanx-badge-draw-tick .25s ease-out .4s forwards; }
+        #qr .fourchanx-captcha-badge .q { font-size: 10px; font-weight: bold; fill: #d0a64d; }
+        #qr .fourchanx-captcha-badge.partial .fourchanx-captcha-badge-text { color: var(--fourchanx-captcha-warn-text, #d0a64d) !important; -webkit-text-fill-color: var(--fourchanx-captcha-warn-text, #d0a64d) !important; }
+        @keyframes fourchanx-badge-spin { to { transform: rotate(270deg); } }
+        @keyframes fourchanx-badge-draw { to { stroke-dashoffset: 0; } }
+        @keyframes fourchanx-badge-draw-tick { to { stroke-dashoffset: 0; } }
+        @media (prefers-reduced-motion: reduce) { #qr .fourchanx-captcha-badge * { animation: none !important; stroke-dashoffset: 0 !important; } }
       `;
       document.head.appendChild(style);
     }
@@ -1141,6 +1561,15 @@ const CaptchaT = {
         buildSliderNode: TCaptcha.buildSliderNode,
         buildNextNode: TCaptcha.buildNextNode,
         onSliderKeyUp: TCaptcha.onSliderKeyUp,
+        setTicketTimer: TCaptcha.setTicketTimer,
+      };
+    }
+    if (TCaptcha.__fourchanXOriginal.setTicketTimer && !TCaptcha.__fourchanXWaitHooked) {
+      TCaptcha.__fourchanXWaitHooked = true;
+      const setTicketTimer = TCaptcha.__fourchanXOriginal.setTicketTimer;
+      TCaptcha.setTicketTimer = function(json: any) { // loose: vendor TCaptcha reply JSON
+        setTicketTimer.call(this, json);
+        CaptchaT.onCaptchaWait(Number(json?.pcd) || parseWaitSeconds(json?.pcd_msg || ''));
       };
     }
 
@@ -1155,6 +1584,9 @@ const CaptchaT = {
     const root = $('#qr');
     if (!root) { return; }
     root.classList.toggle('fourchanx-stacked-captcha', enabled);
+    applyCaptchaStyleClass(root, enabled ? this.currentStyle() : null);
+    if (enabled) root.dataset.captchaLayout = normalizeCaptchaStyle(Conf['Stacked TCaptcha Style']);
+    else delete root.dataset.captchaLayout;
     if (TCaptcha.node) {
       if (enabled) {
         TCaptcha.node.style.height = 'auto';
@@ -1176,8 +1608,18 @@ const CaptchaT = {
       if (!enabled) {
       if (TCaptcha.__fourchanXOriginal) {
         const o = TCaptcha.__fourchanXOriginal;
-        TCaptcha.setChallenge = o.setChallenge;
-        TCaptcha.setTaskId = o.setTaskId;
+        TCaptcha.setChallenge = function(challenge: any) { // loose: vendor TCaptcha challenge object is typed any
+          CaptchaT.nativePlan = null;
+          const out = o.setChallenge.call(this, challenge);
+          if (challenge?.tasks?.length) { CaptchaTrainingLog.noteChallenge(challenge, g.BOARD!.ID); }
+          const solver = CaptchaT.solverChoice();
+          if (solver && challenge?.tasks?.length && this.respNode) { CaptchaT.autoSolveNative(this, challenge, solver); }
+          return out;
+        };
+        TCaptcha.setTaskId = function(index: number) {
+          o.setTaskId.call(this, index);
+          CaptchaT.continueNative(this);
+        };
         TCaptcha.setTaskNodeContent = o.setTaskNodeContent;
         TCaptcha.buildSliderNode = o.buildSliderNode;
         TCaptcha.buildNextNode = o.buildNextNode;
@@ -1209,10 +1651,11 @@ const CaptchaT = {
       CaptchaT.answerHistory = [];
       CaptchaT.editingIndex = null;
       this.tasks = challenge.tasks;
+      const solver = CaptchaT.solverChoice();
+      CaptchaT.solving = !!solver;
       this.setTaskId(0);
       CaptchaT.createImageGrid(this);
       CaptchaTrainingLog.noteChallenge(challenge, g.BOARD!.ID);
-      const solver = CaptchaT.solverChoice();
       if (solver) { CaptchaT.autoSolve(this, challenge, solver); }
     };
     TCaptcha.setTaskId = function(index: number) {

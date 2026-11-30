@@ -24,6 +24,7 @@ import QRFileStore from '../platform/QRFileStore';
 import { DAY, dict, platform, SECOND } from '../platform/helpers';
 import Icon from '../Icons/icon';
 import Dogiri from './Dogiri';
+import { delayBlocksPost } from './CaptchaWaitLogic';
 import type Post from '../classes/Post';
 
 interface ConvertOptions {
@@ -3197,7 +3198,7 @@ var QR = {
       }
     } else if (board.threads.get(threadID)!.isClosed) {
       err = 'You can\'t reply to this thread anymore.';
-    } else if (!post.com && !post.file) {
+    } else if (!post.com && !post.file && !QR.nodes.el.hasAttribute('data-captcha-keep-visible')) {
       err = 'No comment or file.';
     } else if (post.file && thread!.fileLimit) {
       err = 'Max limit of image replies has been reached.';
@@ -3236,6 +3237,13 @@ var QR = {
       if (!captcha) {
         const focus = !QR.cooldown.auto || (d.activeElement === QR.nodes.status);
         if (QR.captcha === Captcha.t) {
+          if (!err) {
+            QR.cleanNotifications();
+            QR.cooldown.auto = false;
+            (QR.captcha as any).requestForSubmit(focus);
+            QR.status();
+            return;
+          }
           err = 'Solve the captcha to post.';
           (QR.captcha as any).requestForSubmit(focus);
         } else {
@@ -3391,6 +3399,7 @@ var QR = {
             (QR.captcha as any).setState?.('failed');
           } else if (/expired/i.test(err.textContent)) {
             err = 'This CAPTCHA is no longer valid because it has expired.';
+            if ((QR.captcha === Captcha.t) && (QR.captcha as any).currentStyle?.() === 'invisible') { err = ''; }
             (QR.captcha as any).setState?.('expired');
             if (QR.captcha === Captcha.t) {
               (QR.captcha as any).challengeExpiresAt = 0;
@@ -3432,7 +3441,7 @@ var QR = {
       }
       QR.captcha.setup(QR.cooldown.auto && [QR.nodes.status, d.body].includes(d.activeElement as HTMLElement));
       QR.status();
-      QR.error(err);
+      if (err) { QR.error(err); }
       return;
     }
 
@@ -3696,6 +3705,13 @@ var QR = {
       QR.cooldown.start();
     },
 
+    addCaptchaWait(delay: number) {
+      if (!Conf['Cooldown']) { return; }
+      QR.cooldown.set(g.BOARD!.ID, Date.now(), { type: 'captcha', delay });
+      QR.cooldown.save();
+      QR.cooldown.start();
+    },
+
     addMute(delay: number) {
       if (!Conf['Cooldown']) { return; }
       QR.cooldown.set(g.BOARD!.ID, Date.now(), { type: 'mute', delay });
@@ -3806,7 +3822,7 @@ var QR = {
               if (cooldown.delay <= elapsed) {
                 QR.cooldown.set(scope, start, null);
                 save = true;
-              } else if (((cooldown.type === type) && (cooldown.threadID === threadID)) || (cooldown.type === 'mute')) {
+              } else if (delayBlocksPost(cooldown, type, threadID)) {
                 // Delays only apply to the given post type and thread.
                 seconds = Math.max(seconds, cooldown.delay - elapsed);
               }

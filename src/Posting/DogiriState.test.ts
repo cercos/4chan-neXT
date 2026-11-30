@@ -1,36 +1,37 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addCaption, addRegion, applyProject, captionAt, captionBlockTop, captionLaneLevels,
-  captionsAt, commitHistory, createHistory, createState, estimatedClippedBytes, formatTime,
-  freeCaptionY, inRegion, keepRegions, mergeRegions, moveCaption, moveCaptionEdge, moveRegion,
-  moveRegionEdge, moveRegionFree, nearestIndex, nextRegionStart, parseTime, redo, removeCaption,
-  removeRegion, removeRegions,
-  resetState, serializeProject, setCaptionY, settleRegion, snapshot, totalClipped, undo,
+  addCaption, addPiece, applyProject, duplicatePieces, movePieces, piecesBetween, captionAt, captionBlockTop, captionLaneLevels, captionPositionOf,
+  captionsAt, commitHistory, createHistory, createState, duplicatePiece, effectivePieces, formatTime,
+  freeCaptionY, moveCaption, moveCaptionEdge, movePiece, moveRangeEdge, nearestIndex, outputLength,
+  outputToSource, parseTime, pieceOffsets, POSITION_PRESETS, redo, relayoutCaptions, removeCaption,
+  removePiece, resetState, serializeProject, setCaptionY, setRange, snapshot, trimPiece, undo,
   UNDO_LIMIT, updateCaption, wrapCaptionLines,
 } from './DogiriState';
 
 describe('createState', () => {
-  it('starts with one region covering the whole video and no captions', () => {
+  it('starts with the range covering the whole video, no pieces and no captions', () => {
     const state = createState(90);
     expect(state.duration).toBe(90);
-    expect(state.regions).toEqual([{ id: 1, start: 0, end: 90 }]);
+    expect(state.range).toEqual({ start: 0, end: 90 });
+    expect(state.pieces).toEqual([]);
     expect(state.captions).toEqual([]);
     expect(state.stripAudio).toBe(false);
   });
 
-  it('treats invalid durations as zero with no regions', () => {
+  it('treats invalid durations as zero', () => {
     expect(createState(NaN).duration).toBe(0);
     expect(createState(-5).duration).toBe(0);
     expect(createState(Infinity).duration).toBe(0);
-    expect(createState(NaN).regions).toEqual([]);
+    expect(createState(NaN).range).toEqual({ start: 0, end: 0 });
   });
 });
 
 describe('resetState', () => {
   it('returns an edited state to pristine in place', () => {
     const state = createState(90);
-    moveRegionEdge(state, 1, 'end', 20);
-    addCaption(state, 12, 15, 'hello', 85, 'medium');
+    moveRangeEdge(state, 'end', 20);
+    addPiece(state, 2, 4);
+    addCaption(state, 1, 1.5, 'hello', 85, 'medium');
     state.stripAudio = true;
     resetState(state);
     expect(state).toEqual(createState(90));
@@ -39,12 +40,12 @@ describe('resetState', () => {
   it('is undoable through the history like any other edit', () => {
     const state = createState(90);
     const history = createHistory();
-    moveRegionEdge(state, 1, 'end', 20);
+    addPiece(state, 0, 20);
     const before = snapshot(state);
     resetState(state);
     expect(commitHistory(history, before, state)).toBe(true);
     undo(history, state);
-    expect(state.regions).toEqual([{ id: 1, start: 0, end: 20 }]);
+    expect(state.pieces.map(p => [p.start, p.end])).toEqual([[0, 20]]);
   });
 });
 
@@ -113,259 +114,6 @@ describe('parseTime', () => {
     expect(parseTime('1:')).toBeNull();
     expect(parseTime(':30')).toBeNull();
     expect(parseTime('1:23,4')).toBeNull();
-  });
-});
-
-describe('regions', () => {
-  it('shrinking the only region leaves room and addRegion fills the largest gap', () => {
-    const state = createState(60);
-    moveRegionEdge(state, 1, 'end', 20);
-    const added = addRegion(state)!;
-    expect(added).not.toBeNull();
-    expect(added.start).toBeGreaterThanOrEqual(20);
-    expect(added.end).toBeLessThanOrEqual(60);
-    expect(added.end - added.start).toBeGreaterThan(0);
-    expect(state.regions.map(r => r.id)).toEqual([1, added.id]);
-  });
-
-  it('addRegion returns null when regions cover everything', () => {
-    const state = createState(60);
-    expect(addRegion(state)).toBeNull();
-  });
-
-  it('addRegion returns null for a zero-duration video', () => {
-    const state = createState(0);
-    expect(addRegion(state)).toBeNull();
-  });
-
-  it('keeps regions sorted by start after adding', () => {
-    const state = createState(60);
-    moveRegionEdge(state, 1, 'end', 10);
-    moveRegion(state, 1, 25);
-    const added = addRegion(state)!;
-    expect(state.regions[0].start).toBeLessThan(state.regions[1].start);
-    expect(state.regions.some(r => r.id === added.id)).toBe(true);
-  });
-
-  it('edge drags clamp to the video bounds and a minimum length', () => {
-    const state = createState(60);
-    moveRegionEdge(state, 1, 'start', -10);
-    expect(state.regions[0].start).toBe(0);
-    moveRegionEdge(state, 1, 'end', 100);
-    expect(state.regions[0].end).toBe(60);
-    moveRegionEdge(state, 1, 'start', 60);
-    expect(state.regions[0].start).toBeLessThan(60);
-    expect(state.regions[0].end - state.regions[0].start).toBeGreaterThan(0);
-  });
-
-  it('edge drags stop at the neighboring region', () => {
-    const state = createState(60);
-    moveRegionEdge(state, 1, 'end', 20);
-    const b = addRegion(state)!;
-    moveRegionEdge(state, b.id, 'start', 5);
-    expect(state.regions[1].start).toBeGreaterThanOrEqual(20);
-    moveRegionEdge(state, 1, 'end', 55);
-    expect(state.regions[0].end).toBeLessThanOrEqual(state.regions[1].start);
-  });
-
-  it('moving a whole region preserves its length and stops at neighbors', () => {
-    const state = createState(60);
-    moveRegionEdge(state, 1, 'end', 10);
-    const b = addRegion(state)!;
-    moveRegionEdge(state, b.id, 'start', 40);
-    moveRegionEdge(state, b.id, 'end', 50);
-    moveRegion(state, b.id, 0);
-    const moved = state.regions.find(r => r.id === b.id)!;
-    expect(moved.end - moved.start).toBeCloseTo(10, 5);
-    expect(moved.start).toBeGreaterThanOrEqual(10);
-    moveRegion(state, b.id, 999);
-    const moved2 = state.regions.find(r => r.id === b.id)!;
-    expect(moved2.end).toBeLessThanOrEqual(60);
-    expect(moved2.end - moved2.start).toBeCloseTo(10, 5);
-  });
-
-  it('removes a region by id', () => {
-    const state = createState(60);
-    moveRegionEdge(state, 1, 'end', 20);
-    const b = addRegion(state)!;
-    removeRegion(state, 1);
-    expect(state.regions.map(r => r.id)).toEqual([b.id]);
-  });
-
-  it('moveRegionFree passes over other regions and keeps the array sorted', () => {
-    const state = createState(60);
-    moveRegionEdge(state, 1, 'end', 10);
-    const b = addRegion(state)!;
-    moveRegionFree(state, 1, 50);
-    const moved = state.regions.find(r => r.id === 1)!;
-    expect(moved.start).toBe(50);
-    expect(moved.end).toBe(60);
-    expect(state.regions[0].id).toBe(b.id);
-  });
-
-  it('moveRegionFree clamps to the video bounds', () => {
-    const state = createState(60);
-    moveRegionEdge(state, 1, 'end', 10);
-    moveRegionFree(state, 1, -5);
-    expect(state.regions[0]).toMatchObject({ start: 0, end: 10 });
-    moveRegionFree(state, 1, 100);
-    expect(state.regions[0]).toMatchObject({ start: 50, end: 60 });
-  });
-
-  it('settleRegion drops the region left of another when released left of its center', () => {
-    const state = createState(60);
-    moveRegionEdge(state, 1, 'end', 10);
-    const b = addRegion(state)!;
-    moveRegionFree(state, 1, 24);
-    settleRegion(state, 1, { start: 0, end: 10 });
-    const a = state.regions.find(r => r.id === 1)!;
-    const other = state.regions.find(r => r.id === b.id)!;
-    expect(a.end).toBeCloseTo(other.start, 5);
-    expect(a.end - a.start).toBeCloseTo(10, 5);
-  });
-
-  it('settleRegion drops the region right of another when released right of its center', () => {
-    const state = createState(60);
-    moveRegionEdge(state, 1, 'end', 10);
-    const b = addRegion(state)!;
-    moveRegionFree(state, 1, 38);
-    settleRegion(state, 1, { start: 0, end: 10 });
-    const a = state.regions.find(r => r.id === 1)!;
-    const other = state.regions.find(r => r.id === b.id)!;
-    expect(a.start).toBeCloseTo(other.end, 5);
-    expect(a.end - a.start).toBeCloseTo(10, 5);
-  });
-
-  it('settleRegion leaves a region alone when it overlaps nothing', () => {
-    const state = createState(60);
-    moveRegionEdge(state, 1, 'end', 10);
-    moveRegionFree(state, 1, 30);
-    settleRegion(state, 1, { start: 0, end: 10 });
-    expect(state.regions[0]).toMatchObject({ start: 30, end: 40 });
-  });
-
-  it('settleRegion reverts to the fallback when the region fits nowhere', () => {
-    const state = createState(24);
-    moveRegionEdge(state, 1, 'end', 10);
-    const b = addRegion(state)!;
-    moveRegionEdge(state, b.id, 'start', 10);
-    moveRegionEdge(state, b.id, 'end', 14);
-    const c = addRegion(state)!;
-    moveRegionEdge(state, c.id, 'start', 14);
-    moveRegionEdge(state, c.id, 'end', 24);
-    moveRegionFree(state, b.id, 2);
-    settleRegion(state, b.id, { start: 10, end: 14 });
-    expect(state.regions.find(r => r.id === b.id)).toMatchObject({ start: 10, end: 14 });
-    expect(state.regions.map(r => r.id)).toEqual([1, b.id, c.id]);
-  });
-
-  it('ignores unknown ids', () => {
-    const state = createState(60);
-    moveRegionEdge(state, 999, 'end', 20);
-    moveRegion(state, 999, 5);
-    removeRegion(state, 999);
-    expect(state.regions).toEqual([{ id: 1, start: 0, end: 60 }]);
-  });
-});
-
-describe('bulk region operations', () => {
-  const fourClips = () => {
-    const state = createState(60);
-    state.regions = [
-      { id: 1, start: 0, end: 10 },
-      { id: 2, start: 15, end: 20 },
-      { id: 3, start: 25, end: 30 },
-      { id: 4, start: 40, end: 50 },
-    ];
-    state.nextId = 5;
-    return state;
-  };
-
-  it('removeRegions drops all listed ids and reports the count', () => {
-    const state = fourClips();
-    expect(removeRegions(state, [2, 4])).toBe(2);
-    expect(state.regions.map(r => r.id)).toEqual([1, 3]);
-  });
-
-  it('removeRegions ignores unknown ids', () => {
-    const state = fourClips();
-    expect(removeRegions(state, [99, 3])).toBe(1);
-    expect(state.regions.map(r => r.id)).toEqual([1, 2, 4]);
-  });
-
-  it('keepRegions drops everything not listed and reports the removed count', () => {
-    const state = fourClips();
-    expect(keepRegions(state, [2, 3])).toBe(2);
-    expect(state.regions.map(r => r.id)).toEqual([2, 3]);
-  });
-
-  it('keepRegions with no ids clears all regions', () => {
-    const state = fourClips();
-    expect(keepRegions(state, [])).toBe(4);
-    expect(state.regions).toEqual([]);
-  });
-
-  it('mergeRegions spans the selected clips and absorbs unselected clips inside the span', () => {
-    const state = fourClips();
-    const merged = mergeRegions(state, [2, 4])!;
-    expect(merged).toMatchObject({ start: 15, end: 50 });
-    expect(merged.id).toBe(5);
-    expect(state.regions).toEqual([
-      { id: 1, start: 0, end: 10 },
-      merged,
-    ]);
-  });
-
-  it('mergeRegions keeps the result sorted among untouched clips', () => {
-    const state = fourClips();
-    const merged = mergeRegions(state, [2, 3])!;
-    expect(state.regions.map(r => r.id)).toEqual([1, merged.id, 4]);
-    expect(merged).toMatchObject({ start: 15, end: 30 });
-  });
-
-  it('mergeRegions returns null and leaves the state alone with fewer than two matching ids', () => {
-    const state = fourClips();
-    expect(mergeRegions(state, [2])).toBeNull();
-    expect(mergeRegions(state, [99, 98])).toBeNull();
-    expect(state.regions.map(r => r.id)).toEqual([1, 2, 3, 4]);
-    expect(state.nextId).toBe(5);
-  });
-});
-
-describe('totals and estimates', () => {
-  it('totalClipped sums region lengths', () => {
-    const state = createState(60);
-    moveRegionEdge(state, 1, 'end', 15);
-    expect(totalClipped(state)).toBe(15);
-  });
-
-  it('estimatedClippedBytes is proportional to clipped duration', () => {
-    const state = createState(60);
-    moveRegionEdge(state, 1, 'end', 15);
-    expect(estimatedClippedBytes(state, 4000)).toBe(1000);
-    expect(estimatedClippedBytes(createState(0), 4000)).toBe(0);
-  });
-});
-
-describe('clipped playback helpers', () => {
-  it('inRegion is start-inclusive and end-exclusive', () => {
-    const state = createState(60);
-    moveRegionEdge(state, 1, 'start', 10);
-    moveRegionEdge(state, 1, 'end', 20);
-    expect(inRegion(state, 10)).toBe(true);
-    expect(inRegion(state, 19.9)).toBe(true);
-    expect(inRegion(state, 20)).toBe(false);
-    expect(inRegion(state, 5)).toBe(false);
-  });
-
-  it('nextRegionStart returns the next region after a time, or null', () => {
-    const state = createState(60);
-    moveRegionEdge(state, 1, 'start', 10);
-    moveRegionEdge(state, 1, 'end', 20);
-    const b = addRegion(state)!;
-    expect(nextRegionStart(state, 0)).toBe(10);
-    expect(nextRegionStart(state, 20)).toBe(state.regions.find(r => r.id === b.id)!.start);
-    expect(nextRegionStart(state, 59.99)).toBeNull();
   });
 });
 
@@ -598,12 +346,12 @@ describe('undo history', () => {
     const state = createState(60);
     const history = createHistory();
     const before = snapshot(state);
-    moveRegionEdge(state, 1, 'end', 20);
+    moveRangeEdge(state, 'end', 20);
     expect(commitHistory(history, before, state)).toBe(true);
     expect(undo(history, state)).toBe(true);
-    expect(state.regions[0].end).toBe(60);
+    expect(state.range.end).toBe(60);
     expect(redo(history, state)).toBe(true);
-    expect(state.regions[0].end).toBe(20);
+    expect(state.range.end).toBe(20);
   });
 
   it('skips no-op commits', () => {
@@ -618,12 +366,12 @@ describe('undo history', () => {
     const state = createState(60);
     const history = createHistory();
     let before = snapshot(state);
-    moveRegionEdge(state, 1, 'end', 20);
+    moveRangeEdge(state, 'end', 20);
     commitHistory(history, before, state);
     undo(history, state);
     expect(history.redo).toHaveLength(1);
     before = snapshot(state);
-    moveRegionEdge(state, 1, 'end', 30);
+    moveRangeEdge(state, 'end', 30);
     commitHistory(history, before, state);
     expect(history.redo).toHaveLength(0);
     expect(redo(history, state)).toBe(false);
@@ -649,7 +397,7 @@ describe('undo history', () => {
     const history = createHistory();
     for (let i = 0; i < UNDO_LIMIT + 20; i++) {
       const before = snapshot(state);
-      moveRegionEdge(state, 1, 'end', 600 - i - 1);
+      moveRangeEdge(state, 'end', 600 - i - 1);
       commitHistory(history, before, state);
     }
     expect(history.undo).toHaveLength(UNDO_LIMIT);
@@ -670,53 +418,48 @@ describe('undo history', () => {
 describe('projects', () => {
   const video = { name: 'clip.mp4', size: 1234, fingerprint: '1234-abc' };
 
-  it('round-trips regions, captions, and settings through serialize/apply', () => {
+  it('round-trips pieces, captions, and settings through serialize/apply', () => {
     const state = createState(60);
-    moveRegionEdge(state, 1, 'end', 20);
-    const b = addRegion(state)!;
+    addPiece(state, 0, 20);
+    addPiece(state, 30, 50);
     addCaption(state, 5, 9, 'top text', 8, 'large');
     state.stripAudio = true;
     const project = serializeProject(state, 'my edit', 111, video, 'low');
-    expect(project).toMatchObject({ name: 'my edit', savedAt: 111, video, quality: 'low', duration: 60 });
+    expect(project).toMatchObject({ name: 'my edit', savedAt: 111, video, quality: 'low', duration: 60, version: 2 });
 
     const fresh = createState(60);
     applyProject(fresh, project);
-    expect(fresh.regions.map(r => [r.start, r.end]))
-      .toEqual(state.regions.map(r => [r.start, r.end]));
+    expect(fresh.pieces.map(p => [p.start, p.end])).toEqual([[0, 20], [30, 50]]);
     expect(fresh.captions).toHaveLength(1);
     expect(fresh.captions[0]).toMatchObject({ start: 5, end: 9, text: 'top text', y: 8, size: 'large' });
     expect(fresh.stripAudio).toBe(true);
-    expect(fresh.regions.some(r => r.id === b.id + 100)).toBe(false);
   });
 
   it('clamps project data into a shorter video and drops what no longer fits', () => {
     const state = createState(100);
-    moveRegionEdge(state, 1, 'end', 30);
-    const b = addRegion(state)!;
-    moveRegionEdge(state, b.id, 'start', 80);
-    moveRegionEdge(state, b.id, 'end', 95);
+    addPiece(state, 0, 30);
+    addPiece(state, 80, 95);
     addCaption(state, 10, 20, 'keep', 82, 'medium');
-    addCaption(state, 90, 95, 'gone', 82, 'medium');
+    addCaption(state, 35, 40, 'gone', 82, 'medium');
     const project = serializeProject(state, 'p', 1, video, 'medium');
 
     const shorter = createState(50);
     applyProject(shorter, project);
-    expect(shorter.regions).toHaveLength(1);
-    expect(shorter.regions[0]).toMatchObject({ start: 0, end: 30 });
-    expect(shorter.captions).toHaveLength(1);
-    expect(shorter.captions[0].text).toBe('keep');
+    expect(shorter.pieces.map(p => [p.start, p.end])).toEqual([[0, 30]]);
+    expect(shorter.captions.map(c => c.text)).toEqual(['keep', 'gone']);
+    expect(Math.max(...shorter.captions.map(c => c.end))).toBeLessThanOrEqual(30);
   });
 
-  it('resolves overlaps created by clamping and keeps ids unique', () => {
+  it('clamps old overlapping clips into pieces and keeps ids unique', () => {
     const project = {
       name: 'p', savedAt: 1, video, duration: 100, quality: 'medium', stripAudio: false,
       regions: [{ start: 10, end: 45 }, { start: 44, end: 90 }],
-      captions: [{ start: 0, end: 5, text: 'a', y: 82, size: 'medium' as const }],
+      captions: [{ start: 11, end: 15, text: 'a', y: 82, size: 'medium' as const }],
     };
     const state = createState(50);
     applyProject(state, project);
-    expect(state.regions.map(r => [r.start, r.end])).toEqual([[10, 45], [45, 50]]);
-    const ids = [...state.regions.map(r => r.id), ...state.captions.map(c => c.id)];
+    expect(state.pieces.map(p => [p.start, p.end])).toEqual([[10, 45], [44, 50]]);
+    const ids = [...state.pieces.map(p => p.id), ...state.captions.map(c => c.id)];
     expect(new Set(ids).size).toBe(ids.length);
     expect(state.nextId).toBeGreaterThan(Math.max(...ids));
   });
@@ -731,9 +474,187 @@ describe('projects', () => {
         { start: 5, end: 10, text: 'ok', y: 400, size: 'huge' as any },
       ],
     });
-    expect(state.regions).toEqual([{ id: 1, start: 0, end: 20 }]);
+    expect(state.pieces).toEqual([{ id: 1, start: 0, end: 20 }]);
     expect(state.captions).toHaveLength(1);
     expect(state.captions[0]).toMatchObject({ text: 'ok', y: 90, size: 'medium' });
     expect(state.stripAudio).toBe(true);
+  });
+});
+
+describe('captionPositionOf', () => {
+  it('names the preset a caption sits at', () => {
+    expect(captionPositionOf(8)).toBe('top');
+    expect(captionPositionOf(45)).toBe('middle');
+    expect(captionPositionOf(82.3)).toBe('bottom');
+  });
+
+  it('is null for a hand-placed height', () => {
+    expect(captionPositionOf(60)).toBeNull();
+  });
+
+  it('has a middle preset', () => {
+    expect(POSITION_PRESETS.middle).toBe(45);
+  });
+});
+
+describe('output pieces', () => {
+  const withPieces = (...ranges: [number, number][]) => {
+    const state = createState(20);
+    for (const [start, end] of ranges) { addPiece(state, start, end); }
+    return state;
+  };
+
+  it('uses the whole video when the output is empty', () => {
+    const state = createState(20);
+    expect(state.range).toEqual({ start: 0, end: 20 });
+    expect(effectivePieces(state)).toEqual([{ id: 0, start: 0, end: 20 }]);
+    expect(outputLength(state)).toBe(20);
+  });
+
+  it('lays pieces back to back in output order', () => {
+    const state = withPieces([2, 4], [8, 11], [2, 4]);
+    expect(outputLength(state)).toBe(7);
+    expect(pieceOffsets(state)).toEqual([0, 2, 5]);
+    expect(outputToSource(state, 3)).toEqual({ index: 1, sourceTime: 9 });
+    expect(outputToSource(state, 6)).toEqual({ index: 2, sourceTime: 3 });
+  });
+
+  it('rejects too-short pieces and clamps to the video', () => {
+    const state = createState(20);
+    expect(addPiece(state, 5, 5.05)).toBeNull();
+    expect(addPiece(state, 18, 25)).toMatchObject({ start: 18, end: 20 });
+  });
+
+  it('moves, trims, duplicates and removes pieces', () => {
+    const state = withPieces([2, 4], [8, 11], [12, 13]);
+    const [a, b, c] = state.pieces;
+    movePiece(state, c.id, 0);
+    expect(state.pieces.map(p => p.id)).toEqual([c.id, a.id, b.id]);
+    trimPiece(state, a.id, 'end', 2.02);
+    expect(a.end).toBeCloseTo(2.1);
+    trimPiece(state, a.id, 'start', -3);
+    expect(a.start).toBe(0);
+    const copy = duplicatePiece(state, b.id)!;
+    expect(state.pieces.map(p => p.id)).toEqual([c.id, a.id, b.id, copy.id]);
+    expect(copy).toMatchObject({ start: 8, end: 11 });
+    removePiece(state, a.id);
+    expect(state.pieces.map(p => p.id)).toEqual([c.id, b.id, copy.id]);
+  });
+
+  it('keeps a caption at its time when pieces move', () => {
+    const state = withPieces([2, 4], [8, 11]);
+    const caption = addCaption(state, 2.5, 3.5, 'SPLAT', 82, 'medium')!;
+    movePiece(state, state.pieces[1].id, 0);
+    relayoutCaptions(state);
+    expect(caption.start).toBeCloseTo(2.5);
+    expect(caption.end).toBeCloseTo(3.5);
+  });
+
+  it('keeps captions when their piece is duplicated or deleted', () => {
+    const state = withPieces([2, 4], [8, 11]);
+    addCaption(state, 2.5, 3.5, 'SPLAT', 82, 'medium');
+    duplicatePiece(state, state.pieces[1].id);
+    relayoutCaptions(state);
+    expect(state.captions).toHaveLength(1);
+    removePiece(state, state.pieces[1].id);
+    relayoutCaptions(state);
+    expect(state.captions).toHaveLength(1);
+  });
+
+  it('pulls captions back inside a shorter output', () => {
+    const state = withPieces([0, 5], [10, 12]);
+    const caption = addCaption(state, 6, 6.5, 'late', 82, 'medium')!;
+    removePiece(state, state.pieces[1].id);
+    relayoutCaptions(state);
+    expect(caption.end).toBeLessThanOrEqual(5);
+    expect(caption.end - caption.start).toBeGreaterThan(0);
+  });
+});
+
+describe('projects with pieces', () => {
+  const video = { name: 'v.webm', size: 1, fingerprint: 'f' };
+
+  it('round-trips pieces, duplicates and attached captions', () => {
+    const state = createState(20);
+    addPiece(state, 2, 4);
+    addPiece(state, 8, 11);
+    addPiece(state, 2, 4);
+    setRange(state, 8, 11);
+    addCaption(state, 5.5, 6.5, 'SPLAT', 82, 'large');
+    const project = serializeProject(state, 'p', 1, video, 'fit');
+    const loaded = createState(20);
+    applyProject(loaded, project);
+    expect(loaded.pieces.map(p => [p.start, p.end])).toEqual([[2, 4], [8, 11], [2, 4]]);
+    expect(loaded.range).toEqual({ start: 8, end: 11 });
+    expect(loaded.captions).toHaveLength(1);
+    expect(loaded.captions[0]).toMatchObject({ text: 'SPLAT', size: 'large' });
+    expect(loaded.captions[0].start).toBeCloseTo(5.5);
+  });
+
+  it('migrates an old clip project into pieces with captions on the same moments', () => {
+    const loaded = createState(20);
+    applyProject(loaded, {
+      name: 'old', savedAt: 1, video, duration: 20, quality: 'medium', stripAudio: false,
+      regions: [{ start: 5, end: 7 }, { start: 1, end: 3 }],
+      captions: [
+        { start: 6.2, end: 6.8, text: 'kept', y: 82, size: 'medium' },
+        { start: 4, end: 4.5, text: 'outside', y: 82, size: 'medium' },
+      ],
+    } as any);
+    expect(loaded.pieces.map(p => [p.start, p.end])).toEqual([[1, 3], [5, 7]]);
+    expect(loaded.range).toEqual({ start: 1, end: 3 });
+    expect(loaded.captions.map(c => c.text)).toEqual(['kept']);
+    expect(loaded.captions[0].start).toBeCloseTo(3.2);
+  });
+
+  it('undoes piece edits', () => {
+    const state = createState(20);
+    addPiece(state, 2, 4);
+    addPiece(state, 8, 11);
+    const history = createHistory();
+    const before = snapshot(state);
+    movePiece(state, state.pieces[1].id, 0);
+    commitHistory(history, before, state);
+    undo(history, state);
+    expect(state.pieces.map(p => p.start)).toEqual([2, 8]);
+  });
+});
+
+describe('multi-piece edits', () => {
+  const withPieces = (...ranges: [number, number][]) => {
+    const state = createState(20);
+    for (const [start, end] of ranges) { addPiece(state, start, end); }
+    return state;
+  };
+  const starts = (state: ReturnType<typeof createState>) => state.pieces.map(p => p.start);
+
+  it('moves a group of pieces together, keeping their order', () => {
+    const state = withPieces([0, 1], [1, 2], [2, 3], [3, 4], [4, 5]);
+    const ids = state.pieces.map(p => p.id);
+    movePieces(state, [ids[1], ids[3]], 5);
+    expect(starts(state)).toEqual([0, 2, 4, 1, 3]);
+    movePieces(state, [ids[1], ids[3]], 0);
+    expect(starts(state)).toEqual([1, 3, 0, 2, 4]);
+  });
+
+  it('drops a group in the middle relative to the pieces around it', () => {
+    const state = withPieces([0, 1], [1, 2], [2, 3], [3, 4]);
+    const ids = state.pieces.map(p => p.id);
+    movePieces(state, [ids[0]], 3);
+    expect(starts(state)).toEqual([1, 2, 0, 3]);
+  });
+
+  it('duplicates a group after its last piece and returns the copies', () => {
+    const state = withPieces([0, 1], [1, 2], [2, 3]);
+    const ids = state.pieces.map(p => p.id);
+    const copies = duplicatePieces(state, [ids[2], ids[0]]);
+    expect(starts(state)).toEqual([0, 1, 2, 0, 2]);
+    expect(copies.map(p => p.start)).toEqual([0, 2]);
+  });
+
+  it('lists the pieces between two picks in output order', () => {
+    const state = withPieces([0, 1], [1, 2], [2, 3], [3, 4]);
+    const ids = state.pieces.map(p => p.id);
+    expect(piecesBetween(state, ids[3], ids[1])).toEqual([ids[1], ids[2], ids[3]]);
   });
 });

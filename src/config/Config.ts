@@ -707,17 +707,17 @@ const Config = {
       ],
       'Dogiri Oversize Render Warning': [
         true,
-        'Ask for confirmation before rendering in Dōgiri when the estimated file size is over the board limit.',
+        'Ask for confirmation before rendering in Dōgiri when the estimated file size is over the board limit or Fit to board would look poor.',
         2
       ],
       'Dogiri Filmstrip': [
         true,
-        'Show frames from the video behind the Dōgiri timeline.',
+        'Show frames from the video on the Dōgiri Source and Output tracks.',
         2
       ],
       'Dogiri Timeline Size': [
         'small',
-        'Size of the Dōgiri timeline and its frame thumbnails.',
+        'Size of the Dōgiri Source and Output tracks and their frame thumbnails.',
         2
       ],
       'Dogiri Autosave': [
@@ -764,19 +764,24 @@ const Config = {
         false,
         'Use the non-Javascript fallback captcha even if Javascript is enabled.'
       ],
-      'Stacked TCaptcha': [
+      'Enhanced Captcha': [
         false,
-        'Show the captcha as a grid of tiles in Quick Reply. Keys: arrows or 1-9 and Enter pick, Backspace goes back.'
+        'Replaces 4chan\'s captcha in Quick Reply with neXT\'s: a tile picker you can use with the keyboard (arrows or 1-9 and Enter pick, Backspace goes back), plus the layouts and the solver below.'
+      ],
+      'Stacked TCaptcha Style': [
+        'stack',
+        'How the captcha grid shows your answers. Click any answer to change it; steps the solver left for you show as a dashed ?.',
+        2
       ],
       'Captcha Solver': [
         'off',
-        'EXPERIMENTAL. Fills in answers for you to check before posting. Browser runs our model inside the browser, with no server.',
-        2
+        'Fills in captcha answers for you to check before posting.',
+        1
       ],
       'Send Captchas for Training': [
         false,
         'Sends the captchas you solve to help train the captcha solver, so it gets more of them right. Only the captcha images and your answers are sent.',
-        2
+        1
       ],
       'Pass Link': [
         false,

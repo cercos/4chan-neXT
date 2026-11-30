@@ -1,25 +1,33 @@
-export type CaptionPosition = 'top' | 'bottom';
+export type CaptionPosition = 'top' | 'middle' | 'bottom';
 export type CaptionSize = 'small' | 'medium' | 'large';
 
 export const MIN_REGION_LENGTH = 0.1;
-const MIN_ADD_GAP = 0.4;
 
-export interface DogiriRegion {
+export const CAPTION_Y_MAX = 90;
+export const POSITION_PRESETS: Record<CaptionPosition, number> = { top: 8, middle: 45, bottom: 82 };
+
+export function captionPositionOf(y: number): CaptionPosition | null {
+  for (const position of ['top', 'middle', 'bottom'] as const) {
+    if (Math.abs(POSITION_PRESETS[position] - y) <= 0.5) { return position; }
+  }
+  return null;
+}
+export const SIZE_FRACTIONS: Record<CaptionSize, number> = { small: 0.045, medium: 0.065, large: 0.09 };
+export const CAPTION_LINE_HEIGHT = 1.2;
+export const CAPTION_MAX_WIDTH_FRACTION = 0.94;
+
+export interface DogiriPiece {
   id: number;
   start: number;
   end: number;
 }
 
-export const CAPTION_Y_MAX = 90;
-export const POSITION_PRESETS: Record<CaptionPosition, number> = { top: 8, bottom: 82 };
-export const SIZE_FRACTIONS: Record<CaptionSize, number> = { small: 0.045, medium: 0.065, large: 0.09 };
-export const CAPTION_LINE_HEIGHT = 1.2;
-export const CAPTION_MAX_WIDTH_FRACTION = 0.94;
-
 export interface DogiriCaption {
   id: number;
   start: number;
   end: number;
+  pieceId: number;
+  offset: number;
   text: string;
   y: number;
   size: CaptionSize;
@@ -27,7 +35,8 @@ export interface DogiriCaption {
 
 export interface DogiriState {
   duration: number;
-  regions: DogiriRegion[];
+  range: { start: number, end: number };
+  pieces: DogiriPiece[];
   captions: DogiriCaption[];
   stripAudio: boolean;
   nextId: number;
@@ -37,7 +46,8 @@ export function createState(duration: number): DogiriState {
   const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
   return {
     duration: safeDuration,
-    regions: safeDuration > 0 ? [{ id: 1, start: 0, end: safeDuration }] : [],
+    range: { start: 0, end: safeDuration },
+    pieces: [],
     captions: [],
     stripAudio: false,
     nextId: 2,
@@ -75,171 +85,19 @@ export function parseTime(text: string): number | null {
 
 const clampValue = (value: number, lo: number, hi: number) => Math.min(Math.max(value, lo), hi);
 
-function regionIndex(state: DogiriState, id: number): number {
-  return state.regions.findIndex(region => region.id === id);
-}
-
-export function addRegion(state: DogiriState): DogiriRegion | null {
-  if (state.duration <= 0) { return null; }
-  let gapStart = 0;
-  let bestStart = 0;
-  let bestLength = 0;
-  for (const region of state.regions) {
-    if (region.start - gapStart > bestLength) {
-      bestLength = region.start - gapStart;
-      bestStart = gapStart;
-    }
-    gapStart = region.end;
-  }
-  if (state.duration - gapStart > bestLength) {
-    bestLength = state.duration - gapStart;
-    bestStart = gapStart;
-  }
-  if (bestLength < MIN_ADD_GAP) { return null; }
-  const inset = bestLength / 4;
-  const region: DogiriRegion = {
-    id: state.nextId++,
-    start: bestStart + inset,
-    end: bestStart + bestLength - inset,
-  };
-  state.regions.push(region);
-  state.regions.sort((a, b) => a.start - b.start);
-  return region;
-}
-
-export function removeRegion(state: DogiriState, id: number): void {
-  state.regions = state.regions.filter(region => region.id !== id);
-}
-
-export function removeRegions(state: DogiriState, ids: number[]): number {
-  const drop = new Set(ids);
-  const before = state.regions.length;
-  state.regions = state.regions.filter(region => !drop.has(region.id));
-  return before - state.regions.length;
-}
-
-export function keepRegions(state: DogiriState, ids: number[]): number {
-  const keep = new Set(ids);
-  const before = state.regions.length;
-  state.regions = state.regions.filter(region => keep.has(region.id));
-  return before - state.regions.length;
-}
-
-export function mergeRegions(state: DogiriState, ids: number[]): DogiriRegion | null {
-  const chosen = new Set(ids);
-  const selected = state.regions.filter(region => chosen.has(region.id));
-  if (selected.length < 2) { return null; }
-  const start = Math.min(...selected.map(region => region.start));
-  const end = Math.max(...selected.map(region => region.end));
-  state.regions = state.regions.filter(region => region.end <= start || region.start >= end);
-  const merged: DogiriRegion = { id: state.nextId++, start, end };
-  state.regions.push(merged);
-  state.regions.sort((a, b) => a.start - b.start);
-  return merged;
-}
-
-export function moveRegionEdge(state: DogiriState, id: number, edge: 'start' | 'end', time: number): void {
-  const index = regionIndex(state, id);
-  if (index < 0) { return; }
-  const region = state.regions[index];
-  if (edge === 'start') {
-    const lo = index > 0 ? state.regions[index - 1].end : 0;
-    const hi = region.end - MIN_REGION_LENGTH;
-    region.start = clampValue(time, lo, Math.max(lo, hi));
-  } else {
-    const hi = index < state.regions.length - 1 ? state.regions[index + 1].start : state.duration;
-    const lo = region.start + MIN_REGION_LENGTH;
-    region.end = clampValue(time, Math.min(lo, hi), hi);
-  }
-}
-
-export function moveRegion(state: DogiriState, id: number, start: number): void {
-  const index = regionIndex(state, id);
-  if (index < 0) { return; }
-  const region = state.regions[index];
-  const length = region.end - region.start;
-  const lo = index > 0 ? state.regions[index - 1].end : 0;
-  const hi = (index < state.regions.length - 1 ? state.regions[index + 1].start : state.duration) - length;
-  region.start = clampValue(start, lo, Math.max(lo, hi));
-  region.end = region.start + length;
-}
-
-export function moveRegionFree(state: DogiriState, id: number, start: number): void {
-  const region = state.regions.find(existing => existing.id === id);
-  if (!region) { return; }
-  const length = region.end - region.start;
-  region.start = clampValue(start, 0, Math.max(0, state.duration - length));
-  region.end = region.start + length;
-  state.regions.sort((a, b) => a.start - b.start);
-}
-
-export function settleRegion(
-  state: DogiriState, id: number, fallback: { start: number, end: number },
-): void {
-  const region = state.regions.find(existing => existing.id === id);
-  if (!region) { return; }
-  const length = region.end - region.start;
-  const overlapsOther = () => state.regions.find(other =>
-    other.id !== id && other.start < region.end && other.end > region.start);
-  let guard = state.regions.length + 2;
-  while (guard-- > 0) {
-    const other = overlapsOther();
-    if (!other) { break; }
-    const center = (region.start + region.end) / 2;
-    const otherCenter = (other.start + other.end) / 2;
-    if (center < otherCenter) {
-      region.end = other.start;
-      region.start = region.end - length;
-    } else {
-      region.start = other.end;
-      region.end = region.start + length;
-    }
-    if (region.start < 0) {
-      region.start = 0;
-      region.end = length;
-    } else if (region.end > state.duration) {
-      region.end = state.duration;
-      region.start = state.duration - length;
-    }
-  }
-  if (overlapsOther() || region.start < 0 || region.end > state.duration) {
-    region.start = fallback.start;
-    region.end = fallback.end;
-  }
-  state.regions.sort((a, b) => a.start - b.start);
-}
-
-export function totalClipped(state: DogiriState): number {
-  return state.regions.reduce((sum, region) => sum + (region.end - region.start), 0);
-}
-
-export function estimatedClippedBytes(state: DogiriState, totalBytes: number): number {
-  if (state.duration <= 0) { return 0; }
-  return Math.round(totalBytes * (totalClipped(state) / state.duration));
-}
-
-export function inRegion(state: DogiriState, time: number): boolean {
-  return state.regions.some(region => time >= region.start && time < region.end);
-}
-
-export function nextRegionStart(state: DogiriState, time: number): number | null {
-  for (const region of state.regions) {
-    if (region.start > time) { return region.start; }
-  }
-  return null;
-}
-
 export function addCaption(
   state: DogiriState, start: number, end: number, text: string, y: number, size: CaptionSize,
 ): DogiriCaption | null {
   text = text.trim();
-  start = clampValue(start, 0, state.duration);
-  end = clampValue(end, 0, state.duration);
+  const total = outputLength(state);
+  start = clampValue(start, 0, total);
+  end = clampValue(end, 0, total);
   if (start > end) { [start, end] = [end, start]; }
   if (!text || end - start <= 0) { return null; }
   const caption: DogiriCaption = {
-    id: state.nextId++, start, end, text, y: clampValue(y, 0, CAPTION_Y_MAX), size,
+    id: state.nextId++, start, end, pieceId: 0, offset: 0, text, y: clampValue(y, 0, CAPTION_Y_MAX), size,
   };
+  anchorCaption(state, caption);
   state.captions.push(caption);
   return caption;
 }
@@ -255,12 +113,14 @@ export function updateCaption(
   caption.size = size;
   if (y != null) { caption.y = clampValue(y, 0, CAPTION_Y_MAX); }
   if (range) {
-    let start = clampValue(range.start, 0, state.duration);
-    let end = clampValue(range.end, 0, state.duration);
+    const total = outputLength(state);
+    let start = clampValue(range.start, 0, total);
+    let end = clampValue(range.end, 0, total);
     if (start > end) { [start, end] = [end, start]; }
     if (end - start > 0) {
       caption.start = start;
       caption.end = end;
+      anchorCaption(state, caption);
     }
   }
   return caption;
@@ -274,19 +134,22 @@ export function setCaptionY(state: DogiriState, id: number, y: number): void {
 export function moveCaptionEdge(state: DogiriState, id: number, edge: 'start' | 'end', time: number): void {
   const caption = state.captions.find(existing => existing.id === id);
   if (!caption) { return; }
+  const total = outputLength(state);
   if (edge === 'start') {
     caption.start = clampValue(time, 0, Math.max(0, caption.end - MIN_REGION_LENGTH));
   } else {
-    caption.end = clampValue(time, Math.min(caption.start + MIN_REGION_LENGTH, state.duration), state.duration);
+    caption.end = clampValue(time, Math.min(caption.start + MIN_REGION_LENGTH, total), total);
   }
+  anchorCaption(state, caption);
 }
 
 export function moveCaption(state: DogiriState, id: number, start: number): void {
   const caption = state.captions.find(existing => existing.id === id);
   if (!caption) { return; }
   const length = caption.end - caption.start;
-  caption.start = clampValue(start, 0, Math.max(0, state.duration - length));
+  caption.start = clampValue(start, 0, Math.max(0, outputLength(state) - length));
   caption.end = caption.start + length;
+  anchorCaption(state, caption);
 }
 
 export function removeCaption(state: DogiriState, id: number): void {
@@ -376,12 +239,17 @@ export interface DogiriProjectVideo {
 }
 
 export interface DogiriProject {
+  version?: number;
   name: string;
   savedAt: number;
   video: DogiriProjectVideo;
   duration: number;
-  regions: { start: number, end: number }[];
-  captions: { start: number, end: number, text: string, y: number, size: CaptionSize }[];
+  regions?: { start: number, end: number }[];
+  range?: { start: number, end: number };
+  pieces?: { start: number, end: number }[];
+  captions: {
+    start: number, end: number, text: string, y: number, size: CaptionSize, piece?: number, offset?: number,
+  }[];
   stripAudio: boolean;
   quality: string;
   restored?: boolean;
@@ -395,10 +263,13 @@ export function serializeProject(
     savedAt,
     video,
     quality,
+    version: 2,
     duration: state.duration,
-    regions: state.regions.map(region => ({ start: region.start, end: region.end })),
+    range: { start: state.range.start, end: state.range.end },
+    pieces: state.pieces.map(piece => ({ start: piece.start, end: piece.end })),
     captions: state.captions.map(caption => ({
       start: caption.start, end: caption.end, text: caption.text, y: caption.y, size: caption.size,
+      piece: state.pieces.findIndex(piece => piece.id === caption.pieceId), offset: caption.offset,
     })),
     stripAudio: state.stripAudio,
   };
@@ -408,37 +279,62 @@ const CAPTION_SIZES: CaptionSize[] = ['small', 'medium', 'large'];
 
 export function applyProject(state: DogiriState, project: DogiriProject): void {
   const { duration } = state;
-  state.regions = [];
+  state.pieces = [];
   state.captions = [];
   state.nextId = 1;
-  let prevEnd = 0;
-  const regions = [...(project.regions || [])].sort((a, b) => a.start - b.start);
-  for (const raw of regions) {
-    const start = Math.max(clampValue(+raw.start || 0, 0, duration), prevEnd);
-    const end = clampValue(+raw.end || 0, 0, duration);
-    if (end - start < MIN_REGION_LENGTH) { continue; }
-    state.regions.push({ id: state.nextId++, start, end });
-    prevEnd = end;
-  }
-  for (const raw of project.captions || []) {
+  const legacy = !project.version && !project.pieces;
+  const rawPieces = legacy
+    ? [...(project.regions || [])].sort((a, b) => a.start - b.start)
+    : project.pieces || [];
+  const sourcePieces: ({ start: number, end: number } | null)[] = rawPieces.map(raw => {
     const start = clampValue(+raw.start || 0, 0, duration);
     const end = clampValue(+raw.end || 0, 0, duration);
+    if (end - start < MIN_REGION_LENGTH) { return null; }
+    state.pieces.push({ id: state.nextId++, start, end });
+    return { start, end };
+  });
+  const pieceFor = (index: number) => {
+    let seen = -1;
+    for (let i = 0; i < sourcePieces.length; i++) {
+      if (sourcePieces[i]) { seen++; }
+      if (i === index) { return sourcePieces[i] ? state.pieces[seen] : null; }
+    }
+    return null;
+  };
+  const range = project.range || (legacy ? state.pieces[0] : null);
+  state.range = range
+    ? { start: clampValue(+range.start || 0, 0, duration), end: clampValue(+range.end || 0, 0, duration) }
+    : { start: 0, end: duration };
+  if (state.range.end - state.range.start < MIN_REGION_LENGTH) { state.range = { start: 0, end: duration }; }
+  for (const raw of project.captions || []) {
     const text = String(raw.text || '').trim();
-    if (!text || end - start <= 0) { continue; }
+    const length = (+raw.end || 0) - (+raw.start || 0);
+    if (!text || length <= 0) { continue; }
+    let start = +raw.start || 0;
+    if (legacy) {
+      const index = sourcePieces.findIndex(region => !!region && raw.start >= region.start && raw.start < region.end);
+      const piece = index >= 0 ? pieceFor(index) : null;
+      if (!piece) { continue; }
+      start = pieceOffsets(state)[state.pieces.indexOf(piece)] + (raw.start - piece.start);
+    }
     state.captions.push({
       id: state.nextId++,
       start,
-      end,
+      end: start + length,
+      pieceId: 0,
+      offset: 0,
       text,
       y: clampValue(+raw.y || 0, 0, CAPTION_Y_MAX),
       size: CAPTION_SIZES.includes(raw.size) ? raw.size : 'medium',
     });
   }
+  relayoutCaptions(state);
   state.stripAudio = !!project.stripAudio;
 }
 
 export interface DogiriSnapshot {
-  regions: DogiriRegion[];
+  range: { start: number, end: number };
+  pieces: DogiriPiece[];
   captions: DogiriCaption[];
   stripAudio: boolean;
 }
@@ -456,14 +352,16 @@ export function createHistory(): DogiriHistory {
 
 export function snapshot(state: DogiriState): DogiriSnapshot {
   return {
-    regions: state.regions.map(region => ({ ...region })),
+    range: { ...state.range },
+    pieces: state.pieces.map(piece => ({ ...piece })),
     captions: state.captions.map(caption => ({ ...caption })),
     stripAudio: state.stripAudio,
   };
 }
 
 function applySnapshot(state: DogiriState, snap: DogiriSnapshot): void {
-  state.regions = snap.regions.map(region => ({ ...region }));
+  state.range = { ...snap.range };
+  state.pieces = snap.pieces.map(piece => ({ ...piece }));
   state.captions = snap.captions.map(caption => ({ ...caption }));
   state.stripAudio = snap.stripAudio;
 }
@@ -494,4 +392,148 @@ export function redo(history: DogiriHistory, state: DogiriState): boolean {
   history.undo.push(snapshot(state));
   applySnapshot(state, snap);
   return true;
+}
+
+export function effectivePieces(state: DogiriState): DogiriPiece[] {
+  return state.pieces.length ? state.pieces : [{ id: 0, start: 0, end: state.duration }];
+}
+
+export function outputLength(state: DogiriState): number {
+  return effectivePieces(state).reduce((sum, piece) => sum + (piece.end - piece.start), 0);
+}
+
+export function pieceOffsets(state: DogiriState): number[] {
+  const offsets: number[] = [];
+  let acc = 0;
+  for (const piece of effectivePieces(state)) {
+    offsets.push(acc);
+    acc += piece.end - piece.start;
+  }
+  return offsets;
+}
+
+function pieceIndexAt(state: DogiriState, time: number): number {
+  const pieces = effectivePieces(state);
+  const offsets = pieceOffsets(state);
+  for (let i = pieces.length - 1; i > 0; i--) {
+    if (time >= offsets[i]) { return i; }
+  }
+  return 0;
+}
+
+export function outputToSource(state: DogiriState, time: number): { index: number, sourceTime: number } | null {
+  const pieces = effectivePieces(state);
+  if (!pieces.length || state.duration <= 0) { return null; }
+  const t = clampValue(time, 0, outputLength(state));
+  const index = pieceIndexAt(state, t);
+  const piece = pieces[index];
+  return { index, sourceTime: Math.min(piece.end, piece.start + (t - pieceOffsets(state)[index])) };
+}
+
+export function setRange(state: DogiriState, start: number, end: number): void {
+  start = clampValue(start, 0, state.duration);
+  end = clampValue(end, 0, state.duration);
+  if (start > end) { [start, end] = [end, start]; }
+  if (end - start < MIN_REGION_LENGTH) { return; }
+  state.range = { start, end };
+}
+
+export function moveRangeEdge(state: DogiriState, edge: 'start' | 'end', time: number): void {
+  const { range } = state;
+  if (edge === 'start') {
+    range.start = clampValue(time, 0, Math.max(0, range.end - MIN_REGION_LENGTH));
+  } else {
+    range.end = clampValue(time, Math.min(range.start + MIN_REGION_LENGTH, state.duration), state.duration);
+  }
+}
+
+export function moveRangeFree(state: DogiriState, start: number): void {
+  const length = state.range.end - state.range.start;
+  state.range.start = clampValue(start, 0, Math.max(0, state.duration - length));
+  state.range.end = state.range.start + length;
+}
+
+export function addPiece(state: DogiriState, start: number, end: number): DogiriPiece | null {
+  start = clampValue(start, 0, state.duration);
+  end = clampValue(end, 0, state.duration);
+  if (end - start < MIN_REGION_LENGTH) { return null; }
+  const piece: DogiriPiece = { id: state.nextId++, start, end };
+  state.pieces.push(piece);
+  return piece;
+}
+
+export function movePiece(state: DogiriState, id: number, toIndex: number): void {
+  const from = state.pieces.findIndex(piece => piece.id === id);
+  if (from < 0) { return; }
+  const [piece] = state.pieces.splice(from, 1);
+  state.pieces.splice(clampValue(toIndex, 0, state.pieces.length), 0, piece);
+}
+
+export function trimPiece(state: DogiriState, id: number, edge: 'start' | 'end', time: number): void {
+  const piece = state.pieces.find(existing => existing.id === id);
+  if (!piece) { return; }
+  if (edge === 'start') {
+    piece.start = clampValue(time, 0, Math.max(0, piece.end - MIN_REGION_LENGTH));
+  } else {
+    piece.end = clampValue(time, Math.min(piece.start + MIN_REGION_LENGTH, state.duration), state.duration);
+  }
+}
+
+export function duplicatePiece(state: DogiriState, id: number): DogiriPiece | null {
+  const index = state.pieces.findIndex(piece => piece.id === id);
+  if (index < 0) { return null; }
+  const copy: DogiriPiece = { id: state.nextId++, start: state.pieces[index].start, end: state.pieces[index].end };
+  state.pieces.splice(index + 1, 0, copy);
+  return copy;
+}
+
+export function removePiece(state: DogiriState, id: number): void {
+  state.pieces = state.pieces.filter(piece => piece.id !== id);
+}
+
+export function anchorCaption(state: DogiriState, caption: DogiriCaption): void {
+  const index = pieceIndexAt(state, caption.start);
+  caption.pieceId = effectivePieces(state)[index].id;
+  caption.offset = caption.start - pieceOffsets(state)[index];
+}
+
+export function relayoutCaptions(state: DogiriState): void {
+  const total = outputLength(state);
+  for (const caption of state.captions) {
+    const length = Math.min(caption.end - caption.start, total);
+    if (caption.end > total) {
+      caption.end = total;
+      caption.start = Math.max(0, total - length);
+    }
+    if (caption.end - caption.start < MIN_REGION_LENGTH) {
+      caption.start = Math.max(0, caption.end - MIN_REGION_LENGTH);
+    }
+  }
+}
+
+export function movePieces(state: DogiriState, ids: number[], toIndex: number): void {
+  const chosen = new Set(ids);
+  const group = state.pieces.filter(piece => chosen.has(piece.id));
+  if (!group.length) { return; }
+  const rest = state.pieces.filter(piece => !chosen.has(piece.id));
+  const insertAt = state.pieces.slice(0, Math.max(0, toIndex)).filter(piece => !chosen.has(piece.id)).length;
+  rest.splice(insertAt, 0, ...group);
+  state.pieces = rest;
+}
+
+export function duplicatePieces(state: DogiriState, ids: number[]): DogiriPiece[] {
+  const chosen = new Set(ids);
+  const group = state.pieces.filter(piece => chosen.has(piece.id));
+  if (!group.length) { return []; }
+  const last = state.pieces.indexOf(group[group.length - 1]);
+  const copies = group.map(piece => ({ id: state.nextId++, start: piece.start, end: piece.end }));
+  state.pieces.splice(last + 1, 0, ...copies);
+  return copies;
+}
+
+export function piecesBetween(state: DogiriState, a: number, b: number): number[] {
+  const i = state.pieces.findIndex(piece => piece.id === a);
+  const j = state.pieces.findIndex(piece => piece.id === b);
+  if (i < 0 || j < 0) { return j >= 0 ? [b] : []; }
+  return state.pieces.slice(Math.min(i, j), Math.max(i, j) + 1).map(piece => piece.id);
 }

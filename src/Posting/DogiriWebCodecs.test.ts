@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  createFramerateTracker,
   buildWebm, clipTimelineOffsets, createRateController, opusHead, regionAudioChunks, webCodecsSupport,
 } from './DogiriWebCodecs';
 
@@ -123,7 +124,18 @@ describe('webCodecsSupport', () => {
 
   it('falls back to vp8 when vp9 is unsupported', async () => {
     const support = await webCodecsSupport(640, 360, false, videoScope(codec => codec === 'vp8'));
-    expect(support).toEqual({ codec: 'vp8', codecId: 'V_VP8' });
+    expect(support).toEqual({ codec: 'vp8', codecId: 'V_VP8', constantBitrate: true });
+  });
+
+  it('omits constant bitrate when the encoder rejects it', async () => {
+    const scope = {
+      VideoFrame: class {},
+      VideoEncoder: {
+        isConfigSupported: async (config: { codec: string, bitrateMode?: string }) =>
+          ({ supported: config.codec === 'vp8' && config.bitrateMode !== 'constant' }),
+      },
+    };
+    expect(await webCodecsSupport(640, 360, false, scope)).toEqual({ codec: 'vp8', codecId: 'V_VP8' });
   });
 
   it('is null when no codec is supported', async () => {
@@ -167,7 +179,46 @@ describe('webCodecsSupport', () => {
         },
       },
     };
-    expect(await webCodecsSupport(640, 360, false, scope)).toEqual({ codec: 'vp8', codecId: 'V_VP8' });
+    expect(await webCodecsSupport(640, 360, false, scope))
+      .toEqual({ codec: 'vp8', codecId: 'V_VP8', constantBitrate: true });
+  });
+});
+
+describe('createFramerateTracker', () => {
+  const feed = (tracker: ReturnType<typeof createFramerateTracker>, fps: number, frames: number, startUs = 0) => {
+    const changes: number[] = [];
+    for (let i = 0; i < frames; i++) {
+      const change = tracker.onFrame(startUs + Math.round((i * 1_000_000) / fps));
+      if (change) { changes.push(change); }
+    }
+    return changes;
+  };
+
+  it('keeps the initial rate when frames arrive at it', () => {
+    const tracker = createFramerateTracker(30);
+    expect(feed(tracker, 30, 120)).toEqual([]);
+    expect(tracker.framerate()).toBe(30);
+  });
+
+  it('switches once to a measured 60 fps source', () => {
+    const tracker = createFramerateTracker(30);
+    expect(feed(tracker, 60, 120)).toEqual([60]);
+    expect(tracker.framerate()).toBe(60);
+  });
+
+  it('switches down for a 24 fps source', () => {
+    const tracker = createFramerateTracker(30);
+    expect(feed(tracker, 24, 120)).toEqual([24]);
+  });
+
+  it('ignores small drift within tolerance', () => {
+    const tracker = createFramerateTracker(30);
+    expect(feed(tracker, 27, 120)).toEqual([]);
+  });
+
+  it('waits for a full window before measuring', () => {
+    const tracker = createFramerateTracker(30);
+    expect(feed(tracker, 60, 30)).toEqual([]);
   });
 });
 

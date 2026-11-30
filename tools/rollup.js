@@ -45,18 +45,23 @@ const stripComments = !process.argv.includes('-keep-comments');
 const sourcemap = minify;
 
 const MODEL_RELEASE_URL = 'https://raw.githubusercontent.com/cercos/4chan-neXT/beta/assets/captcha-model/';
-const EXTRA_SOLVER_OFF = 'export const extraSolver: ExtraSolver | null = null;';
+const EXTRA_SOLVER_OFF = /export const extraSolver(?:: ExtraSolver \| null)? = null;/;
 const LOCAL_EXTRA_SOLVER = resolve(__dirname, '../src/local/ExtraSolver.ts');
-const localCaptchaModel = (url) => ({
+const DEV_ADMIN_MARKER = "export const DEV_ADMIN_URL = '';";
+const localCaptchaModel = (url, adminUrl) => ({
   name: 'local-captcha-model',
   transform(code, id) {
+    if (id.endsWith('CaptchaTrainingLog.ts') && adminUrl) {
+      if (!code.includes(DEV_ADMIN_MARKER)) this.error('DEV_ADMIN_URL marker not found in CaptchaTrainingLog.ts');
+      return { code: code.replace(DEV_ADMIN_MARKER, `export const DEV_ADMIN_URL = ${JSON.stringify(adminUrl)};`), map: null };
+    }
     if (id.endsWith('CaptchaBrowserSolver.ts')) {
       if (!code.includes(MODEL_RELEASE_URL)) this.error('captcha model URL not found in CaptchaBrowserSolver.ts');
       return { code: code.replace(MODEL_RELEASE_URL, url), map: null };
     }
     if (id.endsWith('CaptchaExtraSolver.ts') && existsSync(LOCAL_EXTRA_SOLVER)) {
-      if (!code.includes(EXTRA_SOLVER_OFF)) this.error('extra solver slot not found in CaptchaExtraSolver.ts');
-      return { code: `import localExtraSolver from "../local/ExtraSolver";\n${code.replace(EXTRA_SOLVER_OFF, 'export const extraSolver: ExtraSolver | null = localExtraSolver;')}`, map: null };
+      if (!EXTRA_SOLVER_OFF.test(code)) this.error('extra solver slot not found in CaptchaExtraSolver.ts');
+      return { code: `import localExtraSolver from "../local/ExtraSolver";\n${code.replace(EXTRA_SOLVER_OFF, 'export const extraSolver = localExtraSolver;')}`, map: null };
     }
     return null;
   },
@@ -122,7 +127,8 @@ const tsPlugin = typescript({
         include: ["**/*.js", "**/*.ts", "**/*.tsx"],
       }),
       channel && ['localhost', '127.0.0.1'].includes(new URL(channelBaseUrl).hostname)
-        ? localCaptchaModel(new URL('/assets/captcha-model/', channelBaseUrl).href) : undefined,
+        ? localCaptchaModel(new URL('/assets/captcha-model/', channelBaseUrl).href,
+            `${new URL(channelBaseUrl).protocol}//${new URL(channelBaseUrl).hostname}:8790`) : undefined,
       tsPlugin,
       alias({
         entries: [

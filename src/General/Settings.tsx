@@ -10,7 +10,7 @@ import Redirect from '../Archive/Redirect';
 import Config, { styleVariantKeys } from '../config/Config';
 import CaptchaTrainingLog from '../Posting/CaptchaTrainingLog';
 import { extraSolver } from '../Posting/CaptchaExtraSolver';
-import { ENGINE_SIZE_MB, downloadEngine, downloadModel, engineDownloaded, installedModel, latestModel, modelCompatible, modelLabel, modelUpdateAvailable, removeEngine, removeModel, type ModelInfo } from '../Posting/CaptchaBrowserSolver';
+import { ENGINE_SIZE_MB, ORT_JS_URL, ORT_VERSION, ORT_WASM_URL, downloadEngine, downloadModel, engineDownloaded, installedModel, latestModel, modelCompatible, modelLabel, modelUpdateAvailable, removeEngine, removeModel, type ModelInfo } from '../Posting/CaptchaBrowserSolver';
 import ImageHost from '../Images/ImageHost';
 import { noWebmTitleMetadataSites } from '../Images/Metadata';
 import CustomCSS from '../Miscellaneous/CustomCSS';
@@ -39,6 +39,7 @@ import QuoteYou from '../Quotelinks/QuoteYou';
 import Index from './Index';
 import BoardConfig from './BoardConfig';
 import nextSettingsDiff from '../config/nextSettingsDiff.json';
+import { normalizeCaptchaStyle } from '../Posting/CaptchaStyles';
 
 export type StyleVariant = 'sfw' | 'nsfw';
 
@@ -2599,7 +2600,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
         'Auto-load captcha',
         'Post on Captcha Completion',
         'Force Noscript Captcha',
-        'Stacked TCaptcha',
+        'Enhanced Captcha',
         'Send Captchas for Training',
         'Pass Link',
       ];
@@ -2621,6 +2622,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
           'Comment Preview Catalog Behavior',
           'Show Comment Preview Header Icon',
           'Dogiri Timeline Size',
+          'Stacked TCaptcha Style',
           'Captcha Solver',
         ].includes(key),
       });
@@ -2632,14 +2634,65 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       $.on(rememberQRState, 'change', () => $.event('QRStateChanged', null));
     }
 
-    const stackedToggle = $('input[name="Stacked TCaptcha"]', section) as HTMLInputElement | null;
-    const stackedRow = stackedToggle?.closest('div[data-name="Stacked TCaptcha"]') as HTMLDivElement | null;
+    const stackedToggle = $('input[name="Enhanced Captcha"]', section) as HTMLInputElement | null;
+    const stackedRow = stackedToggle?.closest('div[data-name="Enhanced Captcha"]') as HTMLDivElement | null;
     if (stackedRow) {
       let stackedSub = $(':scope > .suboption-list', stackedRow) as HTMLElement | null;
       if (!stackedSub) {
         stackedSub = $.el('div', { className: 'suboption-list' });
         $.add(stackedRow, stackedSub);
       }
+
+      const optionList = (items: readonly (readonly [string, string, string])[]) => {
+        const list = $.el('div', { className: 'description captcha-style-list' });
+        for (const [value, name, text] of items) {
+          const item = $.el('div', { className: 'captcha-style-item' });
+          item.dataset.value = value;
+          $.add(item, [$.el('b', { textContent: name }), $.el('span', { textContent: text })]);
+          $.add(list, item);
+        }
+        const mark = (v: string) => { for (const it of list.children) { (it as HTMLElement).classList.toggle('on', (it as HTMLElement).dataset.value === v); } };
+        return { list, mark };
+      };
+
+      const styleDescription = String(Config.main['Posting and Captchas']['Stacked TCaptcha Style'][1]);
+      const styleRow = $.el('div') as HTMLDivElement;
+      styleRow.dataset.name = 'Stacked TCaptcha Style';
+      styleRow.dataset.settingTitle = 'Captcha Layout';
+      Settings.registerSettingDescription(styleRow, styleDescription);
+      const styleOptions = [
+        ['stack', 'Stack', 'answered steps shrink into rows above the next one'],
+        ['classic', 'Classic', 'picture chips in a row under the captcha'],
+        ['inline', 'Inline', 'small chips right next to Get Captcha'],
+        ['dots', 'Dots', 'dots fill in as you go, hover one for its picture'],
+        ['invisible', 'Invisible', 'hides the captcha and Get Captcha; solves when you post, puzzle only if needed'],
+      ] as const;
+      const styleGroup = $.el('span', { className: 'captcha-solver-choice' });
+      const styleRadios: HTMLInputElement[] = [];
+      for (const [value, text, tip] of styleOptions) {
+        const radio = $.el('input', { type: 'radio', name: 'Stacked TCaptcha Style', value }) as HTMLInputElement;
+        $.on(radio, 'change', $.cb.value);
+        $.on(radio, 'change', () => $.event('StackedCaptchaStyleChanged', null));
+        styleRadios.push(radio);
+        const lbl = $.el('label', { title: tip });
+        $.add(lbl, [radio, $.el('span', { textContent: text })]);
+        $.add(styleGroup, lbl);
+      }
+      const invisibleRadio = styleRadios.find(r => r.value === 'invisible');
+      const syncInvisible = (solver: string) => {
+        if (!invisibleRadio) { return; }
+        const off = solver === 'off';
+        invisibleRadio.disabled = off;
+        const lbl = invisibleRadio.parentElement as HTMLLabelElement;
+        lbl.classList.toggle('disabled', off);
+        lbl.title = off ? 'Needs the captcha solver on' : styleOptions.find(([v]) => v === 'invisible')![2];
+      };
+      $.add(styleRow, [$.el('span', { className: 'setting-title', textContent: 'Captcha Layout: ' }), styleGroup]);
+      $.prepend(stackedSub, styleRow);
+      $.get({ 'Stacked TCaptcha Style': Conf['Stacked TCaptcha Style'] }, (items: Record<string, any>) => {
+        const v = normalizeCaptchaStyle(items['Stacked TCaptcha Style']);
+        for (const r of styleRadios) { r.checked = r.value === v; }
+      });
 
       const solverDescription = String(Config.main['Posting and Captchas']['Captcha Solver'][1]);
       const solverRow = $.el('div') as HTMLDivElement;
@@ -2651,7 +2704,20 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       const engineBox = $.el('div', { className: 'captcha-engine-box', hidden: true }) as HTMLDivElement;
       const engineText = $.el('span');
       const engineButton = $.el('button', { type: 'button' }) as HTMLButtonElement;
-      $.add(engineBox, [engineText, engineButton]);
+      const engineAbout = $.el('div', { className: 'captcha-engine-about' });
+      const link = (href: string, text: string) => $.el('a', { href, textContent: text, target: '_blank', rel: 'noopener noreferrer' });
+      $.add(engineAbout, [
+        $.tn('Why an engine? The model is only what the solver has learned, like a recipe. It can\'t run by itself, so it needs a program to run it: that\'s the engine. It is '),
+        link('https://onnxruntime.ai/', `ONNX Runtime Web ${ORT_VERSION}`),
+        $.tn(', a free, open-source tool from Microsoft for running AI models in a web page. Downloaded once from jsDelivr ('),
+        link(ORT_JS_URL, 'script'),
+        $.tn(', '),
+        link(ORT_WASM_URL, 'WebAssembly'),
+        $.tn('). It only runs the captcha model. '),
+        link(`https://www.jsdelivr.com/package/npm/onnxruntime-web?version=${ORT_VERSION}`, 'All package files'),
+        $.tn('.'),
+      ]);
+      $.add(engineBox, [engineText, engineButton, engineAbout]);
       let engineState: 'missing' | 'busy' | 'ready' = 'missing';
       const renderEngine = (state: typeof engineState, error?: string) => {
         engineState = state;
@@ -2763,29 +2829,41 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
           renderEngine('missing', err?.message || String(err));
         }
       });
-      const solverChoices: [string, string][] = [['off', 'Off'], ['browser', 'Browser']];
+      const solverChoices: [string, string][] = [['off', 'Off'], ['cloud', 'Cloud'], ['browser', 'Browser']];
       if (extraSolver) { solverChoices.push([extraSolver.id, extraSolver.label]); }
+      const solverInfo = optionList([
+        ['off', 'Off', 'you pick every answer yourself'],
+        ['cloud', 'Cloud', 'our smartest model, runs on our server, nothing to install'],
+        ['browser', 'Browser', 'solved on your device: faster, no limits, needs the engine below'],
+        ...(extraSolver ? [[extraSolver.id, extraSolver.label, 'extra solver for testing']] as [string, string, string][] : []),
+      ]);
+      solverInfo.list.classList.add('single');
+      const markSolver = (v: string) => { solverInfo.mark(v); solverInfo.list.hidden = v === 'off'; };
       for (const [value, text] of solverChoices) {
         const radio = $.el('input', { type: 'radio', name: 'Captcha Solver', value }) as HTMLInputElement;
         $.on(radio, 'change', $.cb.value);
-        $.on(radio, 'change', () => showEngine(radio.value === 'browser'));
+        $.on(radio, 'change', () => { markSolver(radio.value); showEngine(radio.value === 'browser'); syncInvisible(radio.value); $.event('StackedCaptchaStyleChanged', null); });
         solverRadios.push(radio);
         const lbl = $.el('label');
         $.add(lbl, [radio, $.el('span', { textContent: text })]);
         $.add(solverGroup, lbl);
       }
+      const solverStack = $.el('span', { className: 'captcha-choice-stack' });
+      const solverLine = $.el('span', { className: 'captcha-choice-line' });
+      $.add(solverLine, [$.el('span', { className: 'setting-title', textContent: 'Captcha Solver: ' }), solverGroup]);
+      $.add(solverStack, [solverLine, solverInfo.list]);
       $.add(solverRow, [
-        $.el('span', { className: 'setting-title', textContent: 'Captcha Solver: ' }),
-        solverGroup,
-        Settings.descriptionSpan(solverDescription),
+        solverStack,
         engineBox,
         modelBox,
       ]);
-      $.prepend(stackedSub, solverRow);
+      $.after(stackedRow, solverRow);
+      if (!stackedSub.children.length) { stackedSub.remove(); }
       const trainingRow = $('div[data-name="Send Captchas for Training"]', section) as HTMLDivElement | null;
       const trainingToggle = $('input[name="Send Captchas for Training"]', section) as HTMLInputElement | null;
+      if (trainingRow) { $.after(solverRow, trainingRow); }
       if (trainingRow && trainingToggle) {
-        const trainingBox = $.el('div', { className: 'captcha-engine-box ready', hidden: true }) as HTMLDivElement;
+        const trainingBox = $.el('div', { className: 'captcha-training-note', hidden: true }) as HTMLDivElement;
         const trainingText = $.el('span');
         $.add(trainingBox, trainingText);
         $.add(trainingRow, trainingBox);
@@ -2793,10 +2871,17 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
           try {
             const { waiting, sent } = await CaptchaTrainingLog.counts();
             trainingBox.hidden = waiting === 0 && sent === 0;
-            const parts = [];
-            if (sent) { parts.push(`${sent} captcha${sent === 1 ? '' : 's'} sent`); }
-            if (waiting) { parts.push(`${waiting} waiting to send`); }
-            trainingText.textContent = `${parts.join(', ')}.`;
+            const n = (x: number) => x.toLocaleString();
+            const plural = (x: number) => `captcha${x === 1 ? '' : 's'}`;
+            trainingText.replaceChildren();
+            if (!trainingToggle.checked) {
+              $.add(trainingText, sent ? [$.tn(`You sent ${n(sent)} ${plural(sent)} earlier. Thanks for helping!`)] : [$.tn(`${n(waiting)} ${plural(waiting)} saved, not sent while this is off.`)]);
+            } else if (!sent) {
+              $.add(trainingText, $.tn(`${n(waiting)} ${plural(waiting)} waiting to send, thanks for helping!`));
+            } else {
+              $.add(trainingText, [$.tn('\u2713 You\u2019ve helped train the solver with '), $.el('b', { textContent: n(sent) }), $.tn(` ${plural(sent)}`)]);
+              if (waiting) { $.add(trainingText, $.tn(` \u00b7 ${n(waiting)} waiting to send`)); }
+            }
           } catch (err: any) { // loose: any thrown value
             trainingBox.hidden = !trainingToggle.checked;
             trainingText.textContent = `Saved captchas unavailable: ${err?.message || err}`;
@@ -2820,6 +2905,8 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       $.get({ 'Captcha Solver': Conf['Captcha Solver'] }, (items: Record<string, any>) => {
         const v = solverChoices.some(([c]) => c === items['Captcha Solver']) ? items['Captcha Solver'] : 'off';
         for (const r of solverRadios) { r.checked = r.value === v; }
+        markSolver(v);
+        syncInvisible(v);
         showEngine(v === 'browser');
       });
     }
@@ -8157,6 +8244,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
   },
 
   optionForKey(key: string, keysByOption: Record<string, string[]>) {
+    if (key === 'Stacked TCaptcha' || key === 'Captcha Grid') key = 'Enhanced Captcha';
     for (const name in keysByOption) {
       if (keysByOption[name].includes(key)) return name;
     }
@@ -8597,6 +8685,10 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       set('XEmbedder', data['Embed Tweets inline with fxTwitter'] ? 'fxt' : 'tf');
       set('fxtMaxReplies', data['Resolve Tweet Replies'] ? (data['Resolve all Tweet Replies'] ? 100 : 1) : 0);
       set('fxtLang', data['Translate non-English Tweets to English'] ? 'en' : '');
+    }
+    if (data['Enhanced Captcha'] === undefined) {
+      const legacyGrid = data['Captcha Grid'] ?? data['Stacked TCaptcha'];
+      if (legacyGrid !== undefined) { set('Enhanced Captcha', legacyGrid); }
     }
     // Seed SFW/NSFW siblings from each legacy styling value, once. Idempotent:
     // skipped per-key as soon as a sibling already exists.
