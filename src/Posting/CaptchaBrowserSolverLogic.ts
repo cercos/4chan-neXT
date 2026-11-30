@@ -69,6 +69,10 @@ export function modelLabel(info: ModelInfo): string {
   return `${base} (#${info.run}${info.runName ? ` ${info.runName}` : ''})`;
 }
 
+export function modelName(info: ModelInfo): string {
+  return info.runName || `v${info.label || String(info.version)}`;
+}
+
 export function parseModelInfo(value: any): ModelInfo | null { // loose: untrusted JSON
   if (!value || typeof value !== 'object') { return null; }
   const version = +value.version;

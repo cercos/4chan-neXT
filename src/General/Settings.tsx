@@ -10,7 +10,7 @@ import Redirect from '../Archive/Redirect';
 import Config, { styleVariantKeys } from '../config/Config';
 import CaptchaTrainingLog from '../Posting/CaptchaTrainingLog';
 import { extraSolver } from '../Posting/CaptchaExtraSolver';
-import { ENGINE_SIZE_MB, ORT_JS_URL, ORT_VERSION, ORT_WASM_URL, downloadEngine, downloadModel, engineDownloaded, installedModel, latestModel, modelCompatible, modelLabel, modelUpdateAvailable, removeEngine, removeModel, type ModelInfo } from '../Posting/CaptchaBrowserSolver';
+import { ENGINE_SIZE_MB, ORT_JS_URL, ORT_VERSION, ORT_WASM_URL, downloadEngine, downloadModel, engineDownloaded, installedModel, latestModel, modelCompatible, modelName, modelUpdateAvailable, removeEngine, removeModel, type ModelInfo } from '../Posting/CaptchaBrowserSolver';
 import ImageHost from '../Images/ImageHost';
 import { noWebmTitleMetadataSites } from '../Images/Metadata';
 import CustomCSS from '../Miscellaneous/CustomCSS';
@@ -2754,19 +2754,19 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
         modelButton.disabled = modelBusy;
         modelButton.hidden = modelBusy;
         if (modelBusy) {
-          modelText.textContent = `Downloading model${sizeText(latest)}\u2026`;
+          modelText.textContent = `Downloading ${latest ? `the ${modelName(latest)} ` : ''}model${sizeText(latest)}\u2026`;
         } else if (error) {
           modelText.textContent = `Model: ${error}`;
           modelButton.textContent = 'Retry';
         } else if (newer) {
           modelText.textContent = inst
-            ? `Model update available: v${modelLabel(latest!)}${sizeText(latest)}. You have v${modelLabel(inst)}.`
-            : `The browser solver needs its model${sizeText(latest)}, downloaded separately from the engine.`;
+            ? `New model available: ${modelName(latest!)}${sizeText(latest)}. You have ${modelName(inst)}.`
+            : `The browser solver needs its model, ${modelName(latest!)}${sizeText(latest)}, downloaded separately from the engine.`;
           modelButton.textContent = inst ? 'Update model' : 'Download model';
         } else if (inst) {
           modelText.textContent = latest && !canGet && latest.version > inst.version
-            ? `Model v${modelLabel(inst)} installed. A newer model needs a 4chan-neXT update.`
-            : `Model v${modelLabel(inst)} installed and up to date.`;
+            ? `Model ${modelName(inst)} installed. A newer model needs a 4chan-neXT update.`
+            : `Model ${modelName(latest && latest.version === inst.version ? latest : inst)} installed and up to date.`;
           modelButton.textContent = 'Remove';
         } else {
           modelText.textContent = latest ? 'The latest model needs a 4chan-neXT update.' : 'Checking for the model\u2026';
@@ -2833,7 +2833,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       if (extraSolver) { solverChoices.push([extraSolver.id, extraSolver.label]); }
       const solverInfo = optionList([
         ['off', 'Off', 'you pick every answer yourself'],
-        ['cloud', 'Cloud', 'our smartest model, runs on our server, nothing to install'],
+        ['cloud', 'Cloud', 'our smartest model, Merlin, runs on our server, nothing to install'],
         ['browser', 'Browser', 'solved on your device: faster, no limits, needs the engine below'],
         ...(extraSolver ? [[extraSolver.id, extraSolver.label, 'extra solver for testing']] as [string, string, string][] : []),
       ]);
