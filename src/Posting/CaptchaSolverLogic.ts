@@ -28,3 +28,34 @@ export function advanceSure(picks: (number | null)[], taskId: number, response: 
   while (i < picks.length && picks[i] != null) { response += picks[i]; i++; }
   return { response, taskId: i };
 }
+
+export type SolverNoticeKind = 'warn' | 'limit' | 'timeout' | 'ban' | 'learning';
+
+export interface SolverNotice {
+  kind: SolverNoticeKind;
+  message: string;
+  until: number | null;
+}
+
+const NOTICE_KINDS: SolverNoticeKind[] = ['warn', 'limit', 'timeout', 'ban', 'learning'];
+
+export function parseSolverNotice(raw: string | null | undefined, kind: string | null | undefined, until: string | null | undefined): SolverNotice | null {
+  if (!raw || !NOTICE_KINDS.includes(kind as SolverNoticeKind)) { return null; }
+  let message: string;
+  try { message = decodeURIComponent(raw); } catch { message = raw; }
+  message = message.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 300);
+  if (!message) { return null; }
+  const end = parseInt(until ?? '', 10);
+  return { kind: kind as SolverNoticeKind, message, until: Number.isFinite(end) && end > 0 ? end * 1000 : null };
+}
+
+export function solverNoticeText(notice: SolverNotice, now = Date.now()): string {
+  let text = `Cloud solver: ${notice.message}`;
+  if (notice.until && notice.until > now) {
+    const end = new Date(notice.until);
+    const time = end.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    text += notice.until - now > 20 * 3600 * 1000 ? ` (until ${end.toLocaleDateString()} ${time})` : ` (until ${time})`;
+  }
+  if (notice.kind === 'limit') { text += ' Try again in a minute.'; }
+  return text;
+}

@@ -1,7 +1,7 @@
 import CrossOrigin from "../platform/CrossOrigin";
 import { parseAnswer } from "./CaptchaSolverLogic";
 import {
-  IMG_SIZE, MAX_TOKENS, inputSize, promptImageB64, rgbaToChw, softmax, stripTags, tokenize,
+  IMG_SIZE, LEARNING_MESSAGE, inputSize, maxTokens, promptImageB64, rgbaToChw, softmax, stripTags, tokenize, unknownFamilies,
 } from "./CaptchaBrowserSolverLogic";
 
 export interface SolveResult {
@@ -19,7 +19,8 @@ const MODEL_MANIFEST_URL = `${MODEL_RELEASE_URL}model.json`;
 const MODEL_FILE_URL = `${MODEL_RELEASE_URL}model.onnx`;
 const MODEL_KEY = 'model';
 const MODEL_INFO_KEY = 'model-info';
-export const MODEL_FORMAT = 1;
+export const MODEL_FORMAT = 2;
+const MODEL_FORMATS = [1, 2];
 
 export { modelLabel, modelName, modelUpdateAvailable, parseModelInfo, type ModelInfo } from './CaptchaBrowserSolverLogic';
 import { parseModelInfo, type ModelInfo } from './CaptchaBrowserSolverLogic';
@@ -117,7 +118,7 @@ export async function latestModel(): Promise<ModelInfo> {
 }
 
 export function modelCompatible(info: ModelInfo): boolean {
-  return info.format === MODEL_FORMAT;
+  return MODEL_FORMATS.includes(info.format);
 }
 
 export async function downloadModel(info: ModelInfo): Promise<void> {
@@ -199,6 +200,9 @@ function promptText(str: unknown): string {
 export async function browserSolveTasks(challenge: {tasks?: any[]}): Promise<SolveResult> { // loose: vendor TCaptcha task objects
   const tasks = challenge?.tasks;
   if (!tasks?.length) { throw new Error('No captcha tasks to solve'); }
+  const info = await installedModel();
+  const textVersion = info?.format === 2 ? 2 : 1;
+  if (unknownFamilies(tasks.map((t: any) => promptText(t?.str)), info?.families).length) { throw new Error(LEARNING_MESSAGE); } // loose: vendor task objects
   let session;
   try {
     session = await warmBrowserSolver();
@@ -227,7 +231,7 @@ export async function browserSolveTasks(challenge: {tasks?: any[]}): Promise<Sol
     const feeds = {
       prompt_img: new ort.Tensor('float32', prompt, [1, 3, IMG_SIZE, IMG_SIZE]),
       has_prompt: new ort.Tensor('float32', new Float32Array([pb ? 1 : 0]), [1]),
-      tokens: new ort.Tensor('int64', BigInt64Array.from(tokenize(promptText(task.str)).map(BigInt)), [1, MAX_TOKENS]),
+      tokens: new ort.Tensor('int64', BigInt64Array.from(tokenize(promptText(task.str), textVersion).map(BigInt)), [1, maxTokens(textVersion)]),
       items: new ort.Tensor('float32', itemsData, [1, items.length, 3, first.h, first.w]),
       item_mask: new ort.Tensor('float32', new Float32Array(items.length).fill(1), [1, items.length]),
     };

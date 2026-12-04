@@ -1,5 +1,11 @@
 ## 4chan-neXT changelog
 
+### 1.2.7.8 (2026-12-01)
+
+- Fixed settings not responding to taps on mobile.
+- The Invisible captcha layout now shows itself when you need to act: a Cloudflare check you may have to tick, or 4chan's "Please wait a while" with a countdown. It hides again once that's done.
+- Cloud solver answers that 4chan accepts or rejects now help improve its accuracy.
+
 ### 1.2.7.7 (2026-11-30)
 
 - Stable release with everything from 1.2.7.4 through 1.2.7.6: the Dōgiri editor rework, a Cloud option for the Captcha Solver, the captcha layouts back plus a new Invisible layout, and `Stacked TCaptcha` renamed to `Enhanced Captcha`.

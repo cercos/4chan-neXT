@@ -507,6 +507,7 @@ var Settings: any = {
       if (d.activeElement?.tagName === 'INPUT' || d.activeElement?.tagName === 'TEXTAREA') return;
       Settings.close();
     });
+    $.on(settingsWindow, 'contextmenu', e => { Settings.onDescriptionLabelTap(e, true); });
     $.on(settingsWindow, 'click', e => {
       if (Settings.onDescriptionLabelTap(e)) return;
       Settings.closeMobileDescription();
@@ -1642,7 +1643,10 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
     }
   },
 
-  onDescriptionLabelTap(e: Event) {
+  // Touch screens with the side menu collapsed (phones in portrait): a tap on a setting does what it does
+  // anywhere else (toggle, pick); a long-press on it opens its description. Labels with no control of
+  // their own (a bare .setting-title) open the description on a plain tap too.
+  onDescriptionLabelTap(e: Event, longPress = false) {
     const settingsWindow = Settings.dialog && $('#fourchanx-settings', Settings.dialog) as HTMLDivElement | null;
     const target = e.target as Element | null;
     if (!settingsWindow
@@ -1652,7 +1656,8 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       || settingsWindow.classList.contains('settings-searching')) {
       return false;
     }
-    if (target.closest('input, select, textarea, button, a, .settings-mobile-description')) return false;
+    if (target.closest('select, textarea, button, a, .settings-mobile-description')) return false;
+    if (!longPress && (target.closest('input') || target.closest('label')?.querySelector('input'))) return false;
     const row = target.closest('[data-setting-description]') as HTMLElement | null;
     if (!row || !row.dataset.settingDescription) return false;
     const trigger = target.closest('.setting-title, label');

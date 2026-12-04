@@ -1789,6 +1789,10 @@ div[data-checked="false"] > .suboption-list {
 #fourchanx-settings.settings-touch-descriptions.settings-description-tooltips:not(.settings-searching) [data-setting-description] label,
 #fourchanx-settings.settings-touch-descriptions.settings-description-tooltips:not(.settings-searching) [data-setting-description] .setting-title {
   cursor: pointer;
+  /* Long-press opens the description, so it must not start a text selection or the link menu. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 .settings-mobile-description {
   display: none;

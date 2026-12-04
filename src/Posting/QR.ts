@@ -25,6 +25,7 @@ import { DAY, dict, platform, SECOND } from '../platform/helpers';
 import Icon from '../Icons/icon';
 import Dogiri from './Dogiri';
 import { delayBlocksPost } from './CaptchaWaitLogic';
+import CaptchaCloudReport from './CaptchaCloudReport';
 import type Post from '../classes/Post';
 
 interface ConvertOptions {
@@ -3396,6 +3397,7 @@ var QR = {
           // Remove the obnoxious 4chan Pass ad.
           if (/mistyped/i.test(err.textContent)) {
             err = 'You mistyped the CAPTCHA, or the CAPTCHA malfunctioned.';
+            CaptchaCloudReport.captchaRejected();
             (QR.captcha as any).setState?.('failed');
           } else if (/expired/i.test(err.textContent)) {
             err = 'This CAPTCHA is no longer valid because it has expired.';
