@@ -63,7 +63,7 @@ const CaptchaT = {
     CaptchaTrainingLog.sendPending();
     if (Conf['Captcha Solver'] === 'browser') {
       solverReady().then(ok => ok && warmBrowserSolver()).catch(err => console.warn('[Captcha Solver: browser]', err));
-      autoUpdateModel().then(info => { if (info) { new Notice('success', modelUpdatedText(info), 10); } }).catch(err => console.warn('[Captcha Solver: model update]', err));
+      if (Conf['Auto-update Browser Model']) autoUpdateModel().then(info => { if (info) { new Notice('success', modelUpdatedText(info), 10); } }).catch(err => console.warn('[Captcha Solver: model update]', err));
     }
   },
 

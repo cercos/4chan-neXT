@@ -2688,6 +2688,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
         'Post on Captcha Completion',
         'Force Noscript Captcha',
         'Enhanced Captcha',
+        'Auto-update Browser Model',
         'Send Captchas for Training',
         'Pass Link',
       ];
@@ -2897,6 +2898,8 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       const showEngine = (show: boolean) => {
         engineBox.hidden = !show;
         modelBox.hidden = !show;
+        const autoRow = $('div[data-name="Auto-update Browser Model"]', section) as HTMLDivElement | null;
+        if (autoRow) { autoRow.hidden = !show; }
         if (show && engineState !== 'busy') {
           engineDownloaded().then(ok => { if (engineState !== 'busy') { renderEngine(ok ? 'ready' : 'missing'); } });
         }
@@ -2945,6 +2948,11 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
         modelBox,
       ]);
       $.after(stackedRow, solverRow);
+      const autoModelRow = $('div[data-name="Auto-update Browser Model"]', section) as HTMLDivElement | null;
+      if (autoModelRow) {
+        autoModelRow.hidden = modelBox.hidden;
+        $.add(solverRow, autoModelRow);
+      }
       if (!stackedSub.children.length) { stackedSub.remove(); }
       const trainingRow = $('div[data-name="Send Captchas for Training"]', section) as HTMLDivElement | null;
       const trainingToggle = $('input[name="Send Captchas for Training"]', section) as HTMLInputElement | null;

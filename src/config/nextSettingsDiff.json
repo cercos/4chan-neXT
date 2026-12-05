@@ -6,14 +6,15 @@
   },
   "counts": {
     "xt": 259,
-    "next": 450,
-    "added": 185,
+    "next": 451,
+    "added": 186,
     "changed": 5
   },
   "added": [
     "Allow Browser Autofill",
     "Auto Prune Read Only",
     "Auto-close Tags",
+    "Auto-update Browser Model",
     "Captcha Solver",
     "Catalog Columns",
     "Catalog Highlight Border Width",

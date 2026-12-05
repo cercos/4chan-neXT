@@ -792,6 +792,11 @@ const Config = {
         'Fills in captcha answers for you to check before posting.',
         1
       ],
+      'Auto-update Browser Model': [
+        true,
+        'Downloads a newer Browser solver model when one comes out, checking once a day, and tells you when it updates.',
+        1
+      ],
       'Send Captchas for Training': [
         false,
         'Sends the captchas you solve to help train the captcha solver, so it gets more of them right. Only the captcha images and your answers are sent.',
