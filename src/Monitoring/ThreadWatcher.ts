@@ -68,6 +68,7 @@ var ThreadWatcher = {
   tileMenu: null as any,
   tileMenuTarget: null as any,
   scrollMore: null as any,
+  stats: null as HTMLElement | null,
   unreaddb: null as any,
   unreadEnabled: false,
   draggingLine: null as any,
@@ -136,6 +137,7 @@ var ThreadWatcher = {
     this.status = $('#watcher-status', this.dialog);
     this.list   = $('#watched-threads', this.dialog);
     this.scrollMore = $('.watcher-scroll-more', this.dialog);
+    this.stats = $('#watcher-stats', this.dialog);
     this.refreshButton = $('.refresh', this.dialog);
     this.markReadButton = $('.mark-read', this.dialog);
     this.menuButton = $('.menu-button', this.dialog);
@@ -1242,7 +1244,38 @@ var ThreadWatcher = {
     }
   },
 
+  refreshStats() {
+    const footer = ThreadWatcher.stats;
+    if (!footer) { return; }
+    footer.hidden = !Conf['Show Watcher Stats'];
+    if (footer.hidden) { return; }
+    let total = 0, unread = 0, quotingYou = 0, dead = 0;
+    for (const siteID in ThreadWatcher.db.data) {
+      const boards = ThreadWatcher.db.data[siteID]?.boards;
+      if (!boards || (typeof boards !== 'object')) { continue; }
+      for (const boardID in boards) {
+        const threads = boards[boardID];
+        for (const threadID in threads) {
+          const data = threads[threadID];
+          if (!data || (typeof data !== 'object')) { continue; }
+          total++;
+          unread += data.unread || 0;
+          if (data.isDead) { dead++; }
+          if ((data.quotingYou || 0) > (data.dismiss || 0)) { quotingYou++; }
+        }
+      }
+    }
+    const shown = ThreadWatcher.list.childElementCount;
+    const parts = [shown !== total ? `${shown} shown · ${total} watched` : `${total} watched`];
+    if (ThreadWatcher.unreadEnabled && Conf['Show Unread Count']) {
+      parts.push(`${unread} unread`, `${quotingYou} quoting you`);
+    }
+    parts.push(`${dead} dead`);
+    footer.textContent = parts.join(' · ');
+  },
+
   refreshIcon() {
+    ThreadWatcher.refreshStats();
     for (var className of ['replies-unread', 'replies-quoting-you']) {
       ThreadWatcher.shortcut.classList.toggle(className, !!$(`.${className}`, ThreadWatcher.dialog));
     }
@@ -2030,7 +2063,7 @@ var ThreadWatcher = {
 
       // Settings checkbox entries, grouped into submenus to save vertical space:
       const automationNames = ['Auto Update Thread Watcher', 'Auto Watch', 'Auto Watch Reply', 'Auto Prune', 'Auto Prune Read Only'];
-      const displayNames = ['Show Page', 'Show Unread Count', 'Show Mark All Read Icon', 'Show Mark Thread Read Icons', 'Show Undo Button', 'Show Site Prefix'];
+      const displayNames = ['Show Page', 'Show Unread Count', 'Show Mark All Read Icon', 'Show Mark Thread Read Icons', 'Show Undo Button', 'Show Site Prefix', 'Show Watcher Stats'];
       // Names that live in a submenu or have their own dedicated control, so they
       // shouldn't also appear as a standalone top-level checkbox.
       const grouped = new Set([...automationNames, ...displayNames, 'Show OP Thumbnails', 'Thread Watcher Thumbnail Hover']);
@@ -2084,7 +2117,7 @@ var ThreadWatcher = {
       $.on(entry.el, 'mousedown', e => e.stopPropagation());
       $.on(entry.el, 'click', e => e.stopPropagation());
       $.on(input, 'change', $.cb.checked);
-      if (['Current Board', 'Show Page', 'Show Unread Count', 'Show Mark All Read Icon', 'Show Site Prefix', 'Show Mark Thread Read Icons'].includes(name))
+      if (['Current Board', 'Show Page', 'Show Unread Count', 'Show Mark All Read Icon', 'Show Site Prefix', 'Show Mark Thread Read Icons', 'Show Watcher Stats'].includes(name))
         $.on(input, 'change', () => ThreadWatcher.refresh());
       if (['Show Page', 'Show Unread Count', 'Auto Update Thread Watcher'].includes(name))
         $.on(input, 'change', ThreadWatcher.fetchAuto);

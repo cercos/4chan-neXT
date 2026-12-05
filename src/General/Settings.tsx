@@ -402,6 +402,7 @@ var Settings: any = {
     let dialog, sectionToOpen;
     if (Settings.dialog) { return; }
     $.event('CloseMenu');
+    for (const closing of $$('#xt-settings-overlay.xt-settings-closing')) { $.rm(closing); }
 
     Settings.dialog = (dialog = $.el('div',
       { id: 'xt-settings-overlay' }
@@ -530,6 +531,18 @@ var Settings: any = {
     $.event('OpenSettings', null, dialog);
   },
 
+  removeAfterExit(dialog: HTMLElement) {
+    dialog.classList.add('xt-settings-closing');
+    const finite = typeof dialog.getAnimations === 'function'
+      ? dialog.getAnimations({ subtree: true }).filter(a => a.effect?.getComputedTiming().endTime !== Infinity)
+      : [];
+    if (!finite.length) { $.rm(dialog); return; }
+    let removed = false;
+    const remove = () => { if (!removed) { removed = true; $.rm(dialog); } };
+    Promise.allSettled(finite.map(a => a.finished)).then(remove);
+    setTimeout(remove, 1000);
+  },
+
   close() {
     if (!Settings.dialog) { return; }
     // Unfocus current field to trigger change event.
@@ -557,7 +570,7 @@ var Settings: any = {
       $.off(window, 'resize', Settings.settingsNavResizeFallback);
       Settings.settingsNavResizeFallback = null;
     }
-    $.rm(Settings.dialog);
+    Settings.removeAfterExit(Settings.dialog);
     d.documentElement.classList.remove('xt-settings-open');
     // The overlay (and every detached panel inside it) is gone now; drop the
     // registry so the next open starts with no stale detach controllers.

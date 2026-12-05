@@ -1,6 +1,6 @@
 import Callbacks from "../classes/Callbacks";
 import Post from "../classes/Post";
-import { g, Conf } from "../globals/globals";
+import { g, Conf, doc } from "../globals/globals";
 import $ from "../platform/$";
 import CrossOrigin from "../platform/CrossOrigin";
 
@@ -17,6 +17,16 @@ import CrossOrigin from "../platform/CrossOrigin";
 const VideoDuration = {
   cache: new Map<string, string>(),
   observer: undefined as IntersectionObserver | undefined,
+  timers: new Map<HTMLElement, number>(),
+  queue: [] as HTMLElement[],
+  active: 0,
+  pausedUntil: 0,
+  resumeTimer: 0,
+  refusals: new WeakMap<HTMLElement, number>(),
+  MAX_ACTIVE: 2,
+  DWELL: 300,
+  GAP: 150,
+  PAUSE: 60000,
 
   init() {
     if ((g.VIEW !== 'index' && g.VIEW !== 'thread' && g.VIEW !== 'archive') || !Conf['Video Duration Badge']) {
@@ -39,66 +49,153 @@ const VideoDuration = {
     const thumbLink = file.thumbLink as HTMLElement;
 
     const cached = file.MD5 ? VideoDuration.cache.get(file.MD5) : undefined;
-    if (cached) { VideoDuration.addBadge(thumbLink, cached); return; }
+    if (cached !== undefined) {
+      if (cached) { VideoDuration.addBadge(thumbLink, cached); }
+      return;
+    }
 
+    (thumbLink as any)._vdFile = file;
     if (VideoDuration.observer) {
-      (thumbLink as any)._vdFile = file;
       VideoDuration.observer.observe(thumbLink);
     } else {
-      VideoDuration.probe(thumbLink, file);
+      VideoDuration.enqueue(thumbLink);
     }
   },
 
   onIntersect(entries: IntersectionObserverEntry[], observer: IntersectionObserver) {
     for (const entry of entries) {
-      if (!entry.isIntersecting) { continue; }
       const thumbLink = entry.target as HTMLElement;
-      observer.unobserve(thumbLink);
-      const file = (thumbLink as any)._vdFile;
-      delete (thumbLink as any)._vdFile;
-      if (file) { VideoDuration.probe(thumbLink, file); }
+      const timer = VideoDuration.timers.get(thumbLink);
+      if (entry.isIntersecting) {
+        if (timer != null) { continue; }
+        VideoDuration.timers.set(thumbLink, window.setTimeout(() => {
+          VideoDuration.timers.delete(thumbLink);
+          observer.unobserve(thumbLink);
+          VideoDuration.enqueue(thumbLink);
+        }, VideoDuration.DWELL));
+      } else if (timer != null) {
+        clearTimeout(timer);
+        VideoDuration.timers.delete(thumbLink);
+      }
     }
   },
 
-  probe(thumbLink: HTMLElement, file: Post['file']) {
-    const md5 = file.MD5;
-    if (md5 && VideoDuration.cache.has(md5)) {
-      VideoDuration.addBadge(thumbLink, VideoDuration.cache.get(md5)!);
-      return;
-    }
+  enqueue(thumbLink: HTMLElement) {
+    VideoDuration.queue.push(thumbLink);
+    VideoDuration.pump();
+  },
 
-    const apply = (seconds: number) => {
-      const text = VideoDuration.format(seconds);
-      if (md5) { VideoDuration.cache.set(md5, text); }
-      VideoDuration.addBadge(thumbLink, text);
+  pump() {
+    if (Date.now() < VideoDuration.pausedUntil) { return; }
+    while ((VideoDuration.active < VideoDuration.MAX_ACTIVE) && VideoDuration.queue.length) {
+      const thumbLink = VideoDuration.queue.shift()!;
+      const file = (thumbLink as any)._vdFile;
+      if (!file || !doc.contains(thumbLink)) { continue; }
+      delete (thumbLink as any)._vdFile;
+      const md5 = file.MD5;
+      if (md5 && VideoDuration.cache.has(md5)) {
+        const text = VideoDuration.cache.get(md5)!;
+        if (text) { VideoDuration.addBadge(thumbLink, text); }
+        continue;
+      }
+      VideoDuration.active++;
+      VideoDuration.probe(thumbLink, file, () => {
+        VideoDuration.active--;
+        setTimeout(VideoDuration.pump, VideoDuration.GAP);
+      });
+    }
+  },
+
+  pause() {
+    VideoDuration.pausedUntil = Date.now() + VideoDuration.PAUSE;
+    const pending = VideoDuration.queue.splice(0);
+    for (const thumbLink of pending) {
+      if (VideoDuration.observer) {
+        VideoDuration.observer.observe(thumbLink);
+      } else {
+        VideoDuration.queue.push(thumbLink);
+      }
+    }
+    clearTimeout(VideoDuration.resumeTimer);
+    VideoDuration.resumeTimer = window.setTimeout(VideoDuration.pump, VideoDuration.PAUSE + 50);
+  },
+
+  isEBML(data: Uint8Array) {
+    return (data.length >= 4) && (data[0] === 0x1A) && (data[1] === 0x45) && (data[2] === 0xDF) && (data[3] === 0xA3);
+  },
+
+  probe(thumbLink: HTMLElement, file: Post['file'], done: () => void) {
+    const md5 = file.MD5;
+    let finished = false;
+    const finish = (seconds: number | null) => {
+      if (finished) { return; }
+      finished = true;
+      if ((seconds != null) && isFinite(seconds) && (seconds > 0)) {
+        const text = VideoDuration.format(seconds);
+        if (md5) { VideoDuration.cache.set(md5, text); }
+        VideoDuration.addBadge(thumbLink, text);
+      } else if (md5) {
+        VideoDuration.cache.set(md5, '');
+      }
+      done();
     };
 
-    // webm: read the duration from the header bytes; fall back to <video> on miss.
     if (/\.webm$/i.test(file.url)) {
       CrossOrigin.binary(file.url, (data: Uint8Array | null) => {
+        if (!data || !VideoDuration.isEBML(data)) {
+          const refusals = (VideoDuration.refusals.get(thumbLink) || 0) + 1;
+          VideoDuration.refusals.set(thumbLink, refusals);
+          VideoDuration.pause();
+          if (refusals >= 2) {
+            VideoDuration.refusals.delete(thumbLink);
+            finish(null);
+            return;
+          }
+          finished = true;
+          (thumbLink as any)._vdFile = file;
+          if (VideoDuration.observer) {
+            VideoDuration.observer.observe(thumbLink);
+          } else {
+            VideoDuration.queue.push(thumbLink);
+          }
+          done();
+          return;
+        }
         let seconds: number | null = null;
-        if (data) { try { seconds = VideoDuration.parseWebmDuration(data); } catch {} }
-        if (seconds != null && isFinite(seconds) && seconds > 0) {
-          apply(seconds);
+        try { seconds = VideoDuration.parseWebmDuration(data); } catch {}
+        if ((seconds != null) && isFinite(seconds) && (seconds > 0)) {
+          finish(seconds);
         } else {
-          VideoDuration.probeElement(file, apply);
+          VideoDuration.probeElement(file, finish);
         }
       }, { Range: 'bytes=0-16383' });
       return;
     }
 
-    VideoDuration.probeElement(file, apply);
+    VideoDuration.probeElement(file, finish);
   },
 
-  probeElement(file: Post['file'], apply: (seconds: number) => void) {
+  probeElement(file: Post['file'], finish: (seconds: number | null) => void) {
     const video = $.el('video', { preload: 'metadata' }) as HTMLVideoElement;
-    const cleanup = () => { video.removeAttribute('src'); video.load(); };
+    let timer = 0;
+    const cleanup = () => {
+      clearTimeout(timer);
+      video.removeAttribute('src');
+      video.load();
+    };
     $.on(video, 'loadedmetadata', () => {
       const seconds = video.duration;
-      if (isFinite(seconds) && seconds > 0) { apply(seconds); }
       cleanup();
+      finish(seconds);
     });
-    $.on(video, 'error', cleanup);
+    $.on(video, 'error', () => {
+      cleanup();
+      finish(null);
+    });
+    timer = window.setTimeout(() => {
+      cleanup();
+      finish(null);
+    }, 15000);
     video.src = file.url;
   },
 

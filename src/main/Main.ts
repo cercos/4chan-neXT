@@ -571,14 +571,14 @@ var Main = {
     applyMobileLayout(Conf['Mobile Layout'], doc);
     $.onExists(doc, '.ad-cnt, .adg-rects > .desktop', ad => $.onExists(ad, 'img, iframe', () => $.addClass(doc, 'ads-loaded')));
     if (Conf['Autohiding Scrollbar']) { $.addClass(doc, 'autohiding-scrollbar'); }
-    $.ready(function() {
+    $.ready(() => requestAnimationFrame(() => setTimeout(function() {
       const autohiding = ScrollMarkers.measureScrollbarWidth() === 0;
       if (autohiding !== Conf['Autohiding Scrollbar']) {
         Conf['Autohiding Scrollbar'] = autohiding;
         $.set('Autohiding Scrollbar', autohiding);
         (autohiding ? $.addClass : $.rmClass)(doc, 'autohiding-scrollbar');
       }
-    });
+    }, 0)));
     $.addStyle(CSS.sub(CSS.boards), 'fourchanx-css');
     Main.bgColorStyle = $.el('style', {id: 'fourchanx-bgcolor-css'});
 

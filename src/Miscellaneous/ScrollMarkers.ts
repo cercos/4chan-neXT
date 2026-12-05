@@ -216,7 +216,7 @@ const ScrollMarkers = {
 
     ScrollMarkers.container = $.el('div', { id: 'scroll-markers' });
     ScrollMarkers.container.hidden = true;
-    ScrollMarkers.applyPosition();
+    requestAnimationFrame(() => setTimeout(ScrollMarkers.applyPosition, 0));
 
     for (const key of [
       'Scrollbar Markers',

@@ -507,13 +507,13 @@ var Index: any = {
 
     mode(this: HTMLSelectElement) {
       Index.pushState({mode: this.value});
-      return Index.pageLoad(false);
+      return Index.pageLoad();
     },
 
     sort() {
       const value = Index.selectRev.checked ? Index.selectSort.value + "-rev" : Index.selectSort.value;
       Index.pushState({sort: value});
-      return Index.pageLoad(false);
+      return Index.pageLoad();
     },
 
     resort(e?: CustomEvent) {
@@ -695,8 +695,10 @@ var Index: any = {
   },
 
   scrollToIndex() {
-    // Scroll to navlinks, or top of board if navlinks are hidden.
-    return Header.scrollToIfNeeded((Index.navLinks.getBoundingClientRect().height ? Index.navLinks : Index.root));
+    // Scroll to navlinks, or top of board if navlinks are hidden or floating.
+    const navLinks = Index.navLinks;
+    const inFlow = navLinks.getBoundingClientRect().height && /^(?:static|relative)$/.test(getComputedStyle(navLinks).position);
+    return Header.scrollToIfNeeded(inFlow ? navLinks : Index.root);
   },
 
   getCurrentPage() {

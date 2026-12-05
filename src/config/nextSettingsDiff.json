@@ -6,8 +6,8 @@
   },
   "counts": {
     "xt": 259,
-    "next": 441,
-    "added": 176,
+    "next": 443,
+    "added": 178,
     "changed": 4
   },
   "added": [
@@ -134,6 +134,7 @@
     "Mobile Layout",
     "Mobile Replies Popup",
     "Mobile Watcher View",
+    "Pause Videos Off-Screen",
     "Persistent Download Media",
     "QR Drafts",
     "Quote Text Color",
@@ -167,6 +168,7 @@
     "Show QR Drafts Icon",
     "Show Threads With Yous",
     "Show Undo Button",
+    "Show Watcher Stats",
     "Spoiler Mode",
     "Stacked TCaptcha Style",
     "Strip Video Audio",

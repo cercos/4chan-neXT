@@ -1024,6 +1024,10 @@ const Config = {
       false,
       'After "Mark all read", the watcher icon briefly becomes an Undo button with a countdown ring. Click it within a few seconds to restore.'
     ],
+    'Show Watcher Stats': [
+      false,
+      'Show a footer with counts of watched, unread, quoting-you and dead threads.'
+    ],
     'Show Site Prefix': [
       true,
       'When multiple sites are shown in the thread watcher, add a prefix to board names to distinguish them.'

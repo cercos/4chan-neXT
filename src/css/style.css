@@ -619,6 +619,9 @@ html.xt-settings-open {
   height: 100%;
   width: 100%;
 }
+#xt-settings-overlay.xt-settings-closing {
+  pointer-events: none;
+}
 #fourchanx-settings {
   box-sizing: border-box;
   /* Match the detached panels' lift exactly (same border + radius + shadow), so
@@ -5113,6 +5116,18 @@ textarea.copy-text-element {
 #watched-threads {
   overflow-x: hidden;
   overflow-y: auto;
+}
+#watcher-stats {
+  padding: 2px 4px;
+  font-size: 11px;
+  opacity: 0.7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-top: 1px solid var(--xt-border, rgba(128, 128, 128, .3));
+}
+#thread-watcher > #watcher-stats:not([hidden]) ~ .watcher-scroll-more {
+  bottom: 22px;
 }
 /* Chromium/WebKit: full control — slim, rounded, no stepper arrows. */
 #watched-threads::-webkit-scrollbar {
