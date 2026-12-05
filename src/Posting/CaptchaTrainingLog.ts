@@ -120,6 +120,15 @@ const CaptchaTrainingLog = {
     p.localConfidence = confidence;
   },
 
+  pendingFor(id: string): PendingChallenge | undefined {
+    return pending.get(id);
+  },
+
+  restorePending(p: PendingChallenge) {
+    if (!this.enabled() || !p?.challenge?.challenge) { return; }
+    pending.set(p.challenge.challenge, p);
+  },
+
   noteSubmitted(id: string, response: string) {
     lastSubmitted = pending.has(id) && response ? { id, response } : null;
   },
