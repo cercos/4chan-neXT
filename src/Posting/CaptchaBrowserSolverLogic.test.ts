@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fnv1a32, inputSize, parseModelInfo, promptFamily, promptImageB64, rgbaToChw, softmax, stripTags, tokenize, unknownFamilies } from './CaptchaBrowserSolverLogic';
+import { MODEL_CHECK_MS, fnv1a32, inputSize, modelCheckDue, modelUpdatedText, parseModelInfo, promptFamily, promptImageB64, rgbaToChw, softmax, stripTags, tokenize, unknownFamilies } from './CaptchaBrowserSolverLogic';
 
 describe('tokenizer (must match tools/captcha-model data.py)', () => {
   it('hashes like the Python fnv1a32', () => {
@@ -75,5 +75,39 @@ describe('prompt reading v2 and task families', () => {
   it('reads the families list from model info', () => {
     expect(parseModelInfo({ version: 1.3, format: 2, families: ['a # b', 5, ''] })?.families).toEqual(['a # b']);
     expect(parseModelInfo({ version: 1.3, format: 1 })?.families).toBeUndefined();
+  });
+});
+
+describe('modelCheckDue', () => {
+  const now = 1_800_000_000_000;
+  it('checks when never checked or a day has passed', () => {
+    expect(modelCheckDue(null, now)).toBe(true);
+    expect(modelCheckDue('junk', now)).toBe(true);
+    expect(modelCheckDue(String(now - MODEL_CHECK_MS), now)).toBe(true);
+  });
+  it('waits within the day', () => {
+    expect(modelCheckDue(String(now - MODEL_CHECK_MS + 60000), now)).toBe(false);
+  });
+  it('checks again if the saved time is in the future', () => {
+    expect(modelCheckDue(String(now + 60000), now)).toBe(true);
+  });
+});
+
+describe('modelUpdatedText', () => {
+  it('names the model, or its number when it has no name', () => {
+    expect(modelUpdatedText({ version: 7, format: 2, runName: 'Swift #48' })).toBe('Browser solver model updated to Swift #48.');
+    expect(modelUpdatedText({ version: 7, format: 2 })).toBe('Browser solver model updated to v7.');
+  });
+
+  it('adds the tested accuracy when the model has one', () => {
+    expect(modelUpdatedText({ version: 7, format: 2, runName: 'Swift', accuracy: 99.9 })).toBe('Browser solver model updated to Swift, 99.9% accurate in testing.');
+  });
+});
+
+describe('parseModelInfo accuracy', () => {
+  it('keeps a sane accuracy and drops anything else', () => {
+    expect(parseModelInfo({ version: 1, format: 2, accuracy: 97.5 })?.accuracy).toBe(97.5);
+    expect(parseModelInfo({ version: 1, format: 2, accuracy: 140 })?.accuracy).toBeUndefined();
+    expect(parseModelInfo({ version: 1, format: 2, accuracy: '99' })?.accuracy).toBeUndefined();
   });
 });

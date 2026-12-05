@@ -83,7 +83,18 @@ export function rgbaToChw(rgba: ArrayLike<number>, w: number, h: number): Float3
   return out;
 }
 
-export interface ModelInfo { version: number; format: number; sizeMB?: number; label?: string; run?: number; runName?: string; families?: string[] }
+export interface ModelInfo { version: number; format: number; sizeMB?: number; label?: string; run?: number; runName?: string; families?: string[]; accuracy?: number }
+
+export const MODEL_CHECK_MS = 24 * 60 * 60 * 1000;
+
+export function modelCheckDue(last: string | null, now: number): boolean {
+  const t = Number(last);
+  return !last || !Number.isFinite(t) || t > now || now - t >= MODEL_CHECK_MS;
+}
+
+export function modelUpdatedText(info: ModelInfo): string {
+  return `Browser solver model updated to ${modelName(info)}${info.accuracy != null ? `, ${info.accuracy}% accurate in testing` : ''}.`;
+}
 
 export function modelUpdateAvailable(latest: ModelInfo, installed: ModelInfo | null): boolean {
   return !installed || latest.version !== installed.version;
@@ -110,11 +121,13 @@ export function parseModelInfo(value: any): ModelInfo | null { // loose: untrust
   const runName = run && typeof value.runName === 'string'
     ? value.runName.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, 40)
     : '';
+  const accuracy = typeof value.accuracy === 'number' && value.accuracy >= 0 && value.accuracy <= 100 ? value.accuracy : null;
   const families = Array.isArray(value.families)
     ? value.families.filter((f: unknown): f is string => typeof f === 'string' && f.length > 0 && f.length <= 300).slice(0, 50)
     : [];
   return {
     version, format, ...(Number.isFinite(sizeMB) ? { sizeMB } : {}), ...(label ? { label } : {}),
     ...(run ? { run } : {}), ...(runName ? { runName } : {}), ...(families.length ? { families } : {}),
+    ...(accuracy != null ? { accuracy } : {}),
   };
 }

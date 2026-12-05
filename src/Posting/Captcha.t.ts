@@ -4,7 +4,8 @@ import QR from "./QR";
 import Notice from "../classes/Notice";
 import { stepHorizontal, stepVertical } from "./CaptchaKeyNav";
 import { applyCaptchaStyleClass, captchaNarration, crumbPlan, effectiveCaptchaStyle, invisibleReveal, normalizeCaptchaStyle, showsCrumbs, type CaptchaStyle, isStripTask } from "./CaptchaStyles";
-import { browserSolveTasks, solverReady, warmBrowserSolver, type SolveResult } from "./CaptchaBrowserSolver";
+import { autoUpdateModel, browserSolveTasks, solverReady, warmBrowserSolver, type SolveResult } from "./CaptchaBrowserSolver";
+import { modelUpdatedText } from "./CaptchaBrowserSolverLogic";
 import { extraSolver } from "./CaptchaExtraSolver";
 import { cloudSolveTasks } from "./CaptchaCloudSolver";
 import { advanceSure } from "./CaptchaSolverLogic";
@@ -62,6 +63,7 @@ const CaptchaT = {
     CaptchaTrainingLog.sendPending();
     if (Conf['Captcha Solver'] === 'browser') {
       solverReady().then(ok => ok && warmBrowserSolver()).catch(err => console.warn('[Captcha Solver: browser]', err));
+      autoUpdateModel().then(info => { if (info) { new Notice('success', modelUpdatedText(info), 10); } }).catch(err => console.warn('[Captcha Solver: model update]', err));
     }
   },
 

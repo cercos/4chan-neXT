@@ -1,7 +1,7 @@
 import CrossOrigin from "../platform/CrossOrigin";
 import { parseAnswer } from "./CaptchaSolverLogic";
 import {
-  IMG_SIZE, LEARNING_MESSAGE, inputSize, maxTokens, promptImageB64, rgbaToChw, softmax, stripTags, tokenize, unknownFamilies,
+  IMG_SIZE, LEARNING_MESSAGE, inputSize, modelCheckDue, modelUpdateAvailable, maxTokens, promptImageB64, rgbaToChw, softmax, stripTags, tokenize, unknownFamilies,
 } from "./CaptchaBrowserSolverLogic";
 
 export interface SolveResult {
@@ -127,6 +127,21 @@ export async function downloadModel(info: ModelInfo): Promise<void> {
   await cachePut(MODEL_KEY, data);
   await cachePut(MODEL_INFO_KEY, new TextEncoder().encode(JSON.stringify(info)));
   sessionPromise = null;
+}
+
+const MODEL_CHECK_KEY = 'fourchanx-model-checked';
+
+export async function autoUpdateModel(now = Date.now()): Promise<ModelInfo | null> {
+  let last: string | null = null;
+  try { last = localStorage.getItem(MODEL_CHECK_KEY); } catch {}
+  if (!modelCheckDue(last, now)) { return null; }
+  const installed = await installedModel();
+  if (!installed) { return null; }
+  try { localStorage.setItem(MODEL_CHECK_KEY, String(now)); } catch {}
+  const latest = await latestModel();
+  if (!modelCompatible(latest) || !modelUpdateAvailable(latest, installed)) { return null; }
+  await downloadModel(latest);
+  return latest;
 }
 
 export async function removeModel(): Promise<void> {
