@@ -935,7 +935,7 @@ var Main = {
       }
       })();
       var threadID = +threadRoot.id.match(/\d*$/)![0];
-      if (!threadID || boardObj.threads.get(threadID)?.nodes.root) { return; }
+      if (!threadID || boardObj.threads.get(threadID)?.nodes.root) { continue; }
       var thread = new Thread(threadID as any, boardObj as any);
       thread.nodes.root = threadRoot;
       threads.push(thread);

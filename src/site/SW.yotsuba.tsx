@@ -314,10 +314,6 @@ $\
     }
   },
 
-  hasCORS(url: string) {
-    return url.split('/').slice(0, 3).join('/') === (location.protocol + '//a.4cdn.org');
-  },
-
   sfwBoards(sfw: boolean) {
     return BoardConfig.sfwBoards(sfw);
   },

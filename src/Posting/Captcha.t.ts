@@ -761,14 +761,6 @@ const CaptchaT = {
     return 'idle';
   },
 
-  formatTaskMessage(text: string, state: CaptchaState) {
-    const icon = captchaStatusIcons[state as keyof typeof captchaStatusIcons] || captchaStatusIcons.idle;
-    return `<div id="t-desc" class="tcaptcha-message state-${state}">` +
-      `<span class="tcaptcha-message-icon" aria-hidden="true">${icon}</span>` +
-      `<span class="tcaptcha-message-text">${text || ''}</span>` +
-    `</div>`;
-  },
-
   ensureProgressNode() {
     const container = this.nodes?.container;
     if (!container) { return; }

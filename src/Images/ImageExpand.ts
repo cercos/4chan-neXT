@@ -22,6 +22,7 @@ var ImageExpand = {
   on: false,
   EAI: null as unknown as HTMLElement,
   videoControls: null as unknown as HTMLElement,
+  expandedVideos: new Set<Post | PostClone>(),
 
   init() {
     if (!(this.enabled = Conf['Image Expansion'] && (g.VIEW === 'index' || g.VIEW === 'thread'))) { return; }
@@ -61,6 +62,7 @@ var ImageExpand = {
         return ImageExpand.expand(this);
 
       } else if (this.file.isExpanded && this.file.isVideo) {
+        ImageExpand.expandedVideos.add(this);
         Volume.setup(this.file.fullImage as HTMLVideoElement);
         ImageExpand.setupVideoCB(this);
         return ImageExpand.setupVideo(this, !(this.origin.file.fullImage as HTMLVideoElement)?.paused || this.origin.file.wasPlaying, (this.file.fullImage as HTMLVideoElement).controls);
@@ -138,22 +140,26 @@ var ImageExpand = {
     },
 
     playVideos() {
-      return g.posts!.forEach(function(post) {
-        for (post of [post, ...post.clones]) {
-          var {file} = post;
-          if (!file || !file.isVideo || !file.isExpanded) { continue; }
-
-          var video = file.fullImage as HTMLVideoElement;
-          var visible = ($.hasAudio(video) && !video.muted) || Header.isNodeVisible(video);
-          if (visible && file.wasPlaying) {
-            delete file.wasPlaying;
-            video.play();
-          } else if (!visible && !video.paused) {
-            file.wasPlaying = true;
-            video.pause();
-          }
+      for (const post of ImageExpand.expandedVideos) {
+        const {file} = post;
+        const origin = post.isClone ? (post as PostClone).origin : post;
+        if (!file || !file.isVideo || !file.isExpanded || !file.fullImage || g.posts!.get(origin.fullID) !== origin) {
+          ImageExpand.expandedVideos.delete(post);
+          continue;
         }
-      });
+
+        const video = file.fullImage as HTMLVideoElement;
+        const mode = Conf['Pause Videos Off-Screen'];
+        const keepPlaying = mode === 'never' || (mode !== 'all' && $.hasAudio(video) && !video.muted);
+        const visible = keepPlaying || Header.isNodeVisible(video);
+        if (visible && file.wasPlaying) {
+          delete file.wasPlaying;
+          video.play();
+        } else if (!visible && !video.paused) {
+          file.wasPlaying = true;
+          video.pause();
+        }
+      }
     },
 
     setFitness(this: HTMLInputElement) {
@@ -349,6 +355,7 @@ var ImageExpand = {
     $.addClass(post.nodes.root, 'expanded-image');
     $.rmClass(file.thumb,      'expanding');
     file.isExpanded = true;
+    if (file.isVideo) { ImageExpand.expandedVideos.add(post); }
     delete (file as any).isExpanding; // loose: File.isExpanding declared non-optional (shared-decl change deferred)
 
     // Scroll to keep our place in the thread when images are expanded above us.

@@ -2557,6 +2557,46 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       $.add(section, fs);
     }
 
+    const allowSoundRow = $('div[data-name="Allow Sound"]', section) as HTMLElement | null;
+    if (allowSoundRow) {
+      const key = 'Pause Videos Off-Screen';
+      const options = [
+        ['all', 'All videos', 'every expanded video pauses when scrolled out of view'],
+        ['muted', 'Muted only', 'videos playing sound keep going; muted or silent ones pause'],
+        ['never', 'Never', 'videos keep playing when scrolled away'],
+      ] as const;
+      const row = $.el('div') as HTMLDivElement;
+      row.dataset.name = key;
+      row.dataset.settingTitle = key;
+      Settings.registerSettingDescription(row, 'What expanded videos do when you scroll them out of view.');
+      const group = $.el('span', { className: 'captcha-solver-choice' });
+      const list = $.el('div', { className: 'description captcha-style-list' });
+      const radios: HTMLInputElement[] = [];
+      const mark = (v: string) => { for (const it of list.children) { (it as HTMLElement).classList.toggle('on', (it as HTMLElement).dataset.value === v); } };
+      for (const [value, name, text] of options) {
+        const radio = $.el('input', { type: 'radio', name: key, value }) as HTMLInputElement;
+        $.on(radio, 'change', $.cb.value);
+        $.on(radio, 'change', () => mark(radio.value));
+        radios.push(radio);
+        const lbl = $.el('label');
+        $.add(lbl, [radio, $.el('span', { textContent: name })]);
+        $.add(group, lbl);
+        const item = $.el('div', { className: 'captcha-style-item' });
+        item.dataset.value = value;
+        $.add(item, [$.el('b', { textContent: name }), $.el('span', { textContent: text })]);
+        $.add(list, item);
+      }
+      const line = $.el('span', { className: 'captcha-choice-line' });
+      $.add(line, [$.el('span', { className: 'setting-title', textContent: `${key}: ` }), group]);
+      $.add(row, [line, list]);
+      $.after(allowSoundRow, row);
+      $.get({ [key]: Conf[key] }, (items: Record<string, any>) => {
+        const v = options.some(([o]) => o === items[key]) ? items[key] : 'muted';
+        for (const r of radios) { r.checked = r.value === v; }
+        mark(v);
+      });
+    }
+
     // WEBM title metadata is stripped by some sites (e.g. 4chan), so the feature
     // can only ever report "no title" there. Grey out its toggle and explain why
     // instead of leaving a dead option the user can enable to no effect.
@@ -7669,10 +7709,6 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       out.push({ name, css });
     }
     return out;
-  },
-
-  findCustomSiteTheme(name: string) {
-    return Settings.customSiteThemeList().find((t: { name: string }) => t.name === name) || null;
   },
 
   nativeSiteThemes(): string[] {

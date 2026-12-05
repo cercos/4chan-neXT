@@ -175,56 +175,11 @@ const PageContextFunctions = {
     (((base = (window as any).tb_settings || ((window as any).tb_settings = {}))).ajax || (base.ajax = {})).always_noko_replies = true;
   },
 
-  setupCaptcha: ({ recaptchaKey }: { recaptchaKey: string }) => {
-    const render = function () {
-      const { classList } = document.documentElement;
-      const container = document.querySelector<HTMLElement>('#qr .captcha-container');
-      if (!container) return;
-      container.dataset.widgetID = (window as any).grecaptcha.render(container, {
-        sitekey: recaptchaKey,
-        theme: classList.contains('tomorrow') || classList.contains('spooky') || classList.contains('dark-captcha') ? 'dark' : 'light',
-        callback(response: string) {
-          window.dispatchEvent(new CustomEvent('captcha:success', { detail: response }));
-        }
-      });
-    };
-    if ((window as any).grecaptcha) {
-      render();
-    } else {
-      const cbNative = (window as any).onRecaptchaLoaded;
-      (window as any).onRecaptchaLoaded = function () {
-        render();
-        cbNative();
-      };
-      if (!document.head.querySelector('script[src^="https://www.google.com/recaptcha/api.js"]')) {
-        const script = document.createElement('script');
-        script.src = 'https://www.google.com/recaptcha/api.js?onload=onRecaptchaLoaded&render=explicit';
-        document.head.appendChild(script);
-      }
-    }
-  },
   resetCaptcha: () => {
     const container = document.querySelector<HTMLElement>('#qr .captcha-container');
     if (!container) return;
     (window as any).grecaptcha.reset(container.dataset.widgetID);
   },
-
-  setupTCaptcha: ({ boardID, threadID, autoLoad }: { boardID: string; threadID: string | number; autoLoad: string }) => {
-    const { TCaptcha } = (window as any);
-    if (!TCaptcha?.init) {
-      window.dispatchEvent(new CustomEvent('CreateNotification', {
-        detail: { type: 'warning', content: 'Captcha unavailable. Reload the page and try again.' }
-      }));
-      return;
-    }
-    TCaptcha.init(document.querySelector('#qr .captcha-container'), boardID, +threadID);
-    TCaptcha.setErrorCb((err: unknown) => window.dispatchEvent(new CustomEvent('CreateNotification', {
-      detail: { type: 'warning', content: '' + err }
-    })));
-    if (autoLoad === '1') TCaptcha.load(boardID, threadID);
-  },
-  destroyTCaptcha: () => { (window as any).TCaptcha.destroy(); },
-  TCaptchaClearChallenge: () => { (window as any).TCaptcha.clearChallenge() },
 
   setupQR: () => {
     (window as any).FCX.oekakiCB = () => (window as any).Tegaki.flatten().toBlob(function (file: Blob | null) {

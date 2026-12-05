@@ -1149,17 +1149,6 @@ var ThreadWatcher = {
     ThreadWatcher.refreshIcon();
   },
 
-  persistOrder(threadsArg?: any[]) { // loose: array of dynamic watcher records
-    const threads: any[] = threadsArg || ThreadWatcher.getAll(false, true);
-    for (let i = 0; i < threads.length; i++) {
-      const thread = threads[i];
-      const order = i + 1;
-      if (thread.data.order === order) { continue; }
-      thread.data.order = order;
-      ThreadWatcher.db.extend({siteID: thread.siteID, boardID: thread.boardID, threadID: +thread.threadID, val: {order}});
-    }
-  },
-
   persistOrderFromDOM() {
     const lines = $$('#watched-threads > div', ThreadWatcher.list);
     for (let i = 0; i < lines.length; i++) {

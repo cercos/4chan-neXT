@@ -9,6 +9,7 @@ var ImageLoader = {
   // Assigned later; declared so the singleton's type includes them. Loosely typed
   // where a precise type would cascade new errors; tighten during the strict pass.
   prefetchEnabled: false,
+  videoThumbPosts: new Set<Post>(),
 
   init() {
     if (g.VIEW !== 'index' && g.VIEW !== 'thread' && g.VIEW !== 'archive') { return; }
@@ -74,6 +75,7 @@ var ImageLoader = {
     video.src         = file.url;
     $.replace(thumb, video);
     file.thumb      = video;
+    ImageLoader.videoThumbPosts.add(post);
     return file.videoThumb = true;
   },
 
@@ -130,8 +132,12 @@ var ImageLoader = {
   playVideos() {
     // Special case: Quote previews are off screen when inserted into document, but quickly moved on screen.
     const qpClone = $.id('qp')?.firstElementChild;
-    return g.posts!.forEach(function(post) {
-      for (post of [post, ...post.clones]) {
+    for (const origin of ImageLoader.videoThumbPosts) {
+      if (g.posts!.get(origin.fullID) !== origin) {
+        ImageLoader.videoThumbPosts.delete(origin);
+        continue;
+      }
+      for (const post of [origin, ...origin.clones]) {
         for (var file of post.files) {
           if (file.videoThumb) {
             var {thumb} = file;
@@ -139,7 +145,7 @@ var ImageLoader = {
           }
         }
       }
-    });
+    }
   }
 };
 export default ImageLoader;

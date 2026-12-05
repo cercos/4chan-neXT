@@ -949,6 +949,7 @@ const Config = {
   },
 
   'Default Volume': 1.0,
+  'Pause Videos Off-Screen': 'muted',
   'Thread Watcher Thumbnail Size': 40,
   'Thread Watcher Thumbnail Preview Size': 20,
   'Thread Watcher Max Height': 210,
