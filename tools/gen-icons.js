@@ -27,9 +27,9 @@ const attr = (svg, name) => (svg.match(new RegExp(`${name}="([^"]*)"`)) || [, ''
 
 // Build a per-file builder. `stroke: true` carries stroke presentation attributes
 // onto the root (for outline sets like Lucide/Tabler); otherwise it is a fill set.
-const fileSet = (dir, { stroke = false, defaultVb = '0 0 24 24' } = {}) => (name) => {
+const fileSet = (dir, { stroke = false, defaultVb = '0 0 24 24', vbOverride = {} } = {}) => (name) => {
   const src = readFileSync(resolve(root, 'node_modules', dir, `${name}.svg`), 'utf8');
-  const vb = attr(src, 'viewBox') || defaultVb;
+  const vb = vbOverride[name] || attr(src, 'viewBox') || defaultVb;
   const head = stroke
     ? `viewBox="${vb}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`
     : `viewBox="${vb}" fill="currentColor"`;
@@ -84,7 +84,7 @@ const SETS = [
     },
   },
   {
-    id: 'material', build: fileSet('@material-design-icons/svg/filled'), map: {
+    id: 'material', build: fileSet('@material-design-icons/svg/filled', { vbOverride: { build: '-2 -2 28 28' } }), map: {
       image: 'image', eye: 'visibility', expand: 'open_in_full', comment: 'comment', circleQuestion: 'help',
       refresh: 'refresh', wrench: 'build', bolt: 'bolt', link: 'link', pencil: 'edit', clipboard: 'content_paste',
       clock: 'schedule', shuffle: 'shuffle', undo: 'undo', download: 'download', bookOpen: 'menu_book',
@@ -146,7 +146,7 @@ const SETS = [
   {
     id: 'ionicons', build: fileSet('ionicons/dist/svg', { defaultVb: '0 0 512 512' }), map: {
       image: 'image', eye: 'eye', expand: 'expand', comment: 'chatbubble', circleQuestion: 'help-circle',
-      refresh: 'refresh', wrench: 'build', bolt: 'flash', link: 'link', pencil: 'pencil', clipboard: 'clipboard',
+      refresh: 'reload', wrench: 'build', bolt: 'flash', link: 'link', pencil: 'pencil', clipboard: 'clipboard',
       clock: 'time', shuffle: 'shuffle', undo: 'arrow-undo', download: 'download', bookOpen: 'book', shrink: 'contract',
       heart: 'heart', caretRight: 'caret-forward', caretLeft: 'caret-back', caretDown: 'caret-down', scissors: 'cut',
       xmark: 'close', check: 'checkmark', arrowRightLong: 'arrow-forward', plus: 'add', squarePlus: 'add-circle',

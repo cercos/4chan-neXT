@@ -29,7 +29,7 @@ const Config = {
       ],
       'Open Threads in New Tab': [
         false,
-        `Make links to threads in the index / ${meta.name} catalog open in a new tab.`
+        `Make links to threads in the index / ${meta.name} catalog / thread watcher open in a new tab.`
       ],
       'External Catalog': [
         false,
@@ -567,6 +567,11 @@ const Config = {
         'Mark the unread line position in the scrollbar.',
         1
       ],
+      'Scrollbar Mark Hot Posts': [
+        true,
+        'Mark hot posts in the scrollbar (needs Mark Hot Posts).',
+        1
+      ],
       'Scrollbar Marker Position': [
         'offset',
         'Where markers are drawn: beside the scrollbar (single or 3 columns) or over the scrollbar (single or 3 columns). Over modes require overlay (floating) scrollbars.',
@@ -802,6 +807,11 @@ const Config = {
       'Bottom Backlinks': [
         false,
         'Place backlinks at the bottom of posts.',
+        1
+      ],
+      'Mark Hot Posts': [
+        false,
+        'Mark posts with at least this many replies with a 🔥. Adds a hot-post class for custom styling.',
         1
       ],
       'Quote Inlining': [
@@ -1285,10 +1295,12 @@ http://eye.swfchan.com/search/?q=%name;types:swf
   'Scroll Marker You Color':     '',
   'Scroll Marker Ghost Color':   '',
   'Scroll Marker Unread Color':  '',
+  'Scroll Marker Hot Color':     '',
   'Scroll Marker Own Opacity':   '',
   'Scroll Marker You Opacity':   '',
   'Scroll Marker Ghost Opacity': '',
   'Scroll Marker Unread Opacity': '',
+  'Scroll Marker Hot Opacity':   '',
   'Scrollbar Marker Position': 'offset',
 
   Index: {
@@ -1382,6 +1394,7 @@ current-archive-text:"Archive"]
   RelativeTime: 'Hover',
 
   backlink: '>>%id',
+  'Hot Post Threshold': 5,
 
   pastedname: 'file',
 
@@ -1764,8 +1777,8 @@ export const styleVariantKeys = [
   'Catalog Highlight Own Text Color', 'Catalog Highlight Own Subject Color', 'Catalog Highlight Own Link Color', 'Catalog Highlight Own Quote Color', 'Catalog Highlight Own Dead Link Color',
   'Catalog Highlight Watched Text Mode',
   'Catalog Highlight Watched Text Color', 'Catalog Highlight Watched Subject Color', 'Catalog Highlight Watched Link Color', 'Catalog Highlight Watched Quote Color', 'Catalog Highlight Watched Dead Link Color',
-  'Scroll Marker Own Color', 'Scroll Marker You Color', 'Scroll Marker Ghost Color', 'Scroll Marker Unread Color',
-  'Scroll Marker Own Opacity', 'Scroll Marker You Opacity', 'Scroll Marker Ghost Opacity', 'Scroll Marker Unread Opacity',
+  'Scroll Marker Own Color', 'Scroll Marker You Color', 'Scroll Marker Ghost Color', 'Scroll Marker Unread Color', 'Scroll Marker Hot Color',
+  'Scroll Marker Own Opacity', 'Scroll Marker You Opacity', 'Scroll Marker Ghost Opacity', 'Scroll Marker Unread Opacity', 'Scroll Marker Hot Opacity',
   'Scroll Marker Own Match Highlight', 'Scroll Marker You Match Highlight', 'Scroll Marker Ghost Match Highlight',
 ];
 

@@ -6,9 +6,9 @@
   },
   "counts": {
     "xt": 259,
-    "next": 443,
-    "added": 178,
-    "changed": 4
+    "next": 448,
+    "added": 183,
+    "changed": 5
   },
   "added": [
     "Allow Browser Autofill",
@@ -128,8 +128,10 @@
     "Highlight You Text Auto",
     "Highlight You Text Color",
     "Highlight You Text Mode",
+    "Hot Post Threshold",
     "Icon Set",
     "Link Text Color",
+    "Mark Hot Posts",
     "Mobile Bar Layout",
     "Mobile Layout",
     "Mobile Replies Popup",
@@ -142,6 +144,8 @@
     "Scroll Marker Ghost Color",
     "Scroll Marker Ghost Match Highlight",
     "Scroll Marker Ghost Opacity",
+    "Scroll Marker Hot Color",
+    "Scroll Marker Hot Opacity",
     "Scroll Marker Match Highlights",
     "Scroll Marker Own Color",
     "Scroll Marker Own Match Highlight",
@@ -152,6 +156,7 @@
     "Scroll Marker You Match Highlight",
     "Scroll Marker You Opacity",
     "Scrollbar Mark Ghost Posts",
+    "Scrollbar Mark Hot Posts",
     "Scrollbar Mark Own Posts",
     "Scrollbar Mark Quotes You",
     "Scrollbar Mark Unread Line",
@@ -192,6 +197,7 @@
   ],
   "changed": [
     "Auto Prune",
+    "Open Threads in New Tab",
     "Replace Thumbnails",
     "Scroll Markers",
     "Thread Updater"

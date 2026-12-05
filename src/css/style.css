@@ -103,6 +103,8 @@
   --xt-scroll-marker-ghost: initial;
   --xt-scroll-marker-ghost-opacity: initial;
   --xt-scroll-marker-gutter: initial;
+  --xt-scroll-marker-hot: initial;
+  --xt-scroll-marker-hot-opacity: initial;
   --xt-scroll-marker-own: initial;
   --xt-scroll-marker-own-opacity: initial;
   --xt-scroll-marker-track: initial;
@@ -5287,11 +5289,13 @@ textarea.copy-text-element {
   gap: 4px;
   cursor: move;
 }
-#watched-threads > div.drag {
+#watched-threads > div.drag-ghost {
   opacity: .6;
 }
-#watched-threads > div.over {
-  outline: 1px dashed currentColor;
+#watched-threads > div.drag {
+  background-color: color-mix(in srgb, var(--xt-header-link, currentColor) 22%, transparent);
+  box-shadow: inset 0 0 0 1px var(--xt-header-link, currentColor);
+  border-radius: 3px;
 }
 #watched-threads .watcher-link {
   max-width: var(--watcher-max-width);
@@ -7517,6 +7521,10 @@ div.post {
 .scroll-marker-ghost {
   background: var(--xt-scroll-marker-ghost, #888888);
   opacity: var(--xt-scroll-marker-ghost-opacity, 1);
+}
+.scroll-marker-hot {
+  background: var(--xt-scroll-marker-hot, #ff8c1a);
+  opacity: var(--xt-scroll-marker-hot-opacity, 1);
 }
 /* Transparent track (the theme otherwise tints it blue behind the markers) +
    the same thumb color used by over-scrollbar marker modes. */
@@ -10408,4 +10416,15 @@ div.post {
 :root.xt-mobile.catalog-mode #navlinks,
 :root.xt-mobile.xt-qr-open #navlinks {
   display: none;
+}
+
+.hot-post > .post > .postInfo > .container::before,
+.hot-post > .post > .container::before {
+  content: "🔥";
+  margin-right: 2px;
+  font-size: .9em;
+}
+#xt-settings-overlay .hot-post-threshold input {
+  width: 4em;
+  margin-left: 6px;
 }

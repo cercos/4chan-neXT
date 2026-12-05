@@ -3891,7 +3891,6 @@ var QR = {
 
   oekaki: {
     loadPromise: null as Promise<boolean> | null,
-    loadFailed: false,
 
     pageWindow() {
       return (window as any).wrappedJSObject || (typeof unsafeWindow !== 'undefined' ? unsafeWindow : window); // loose: vendor global
@@ -3904,50 +3903,43 @@ var QR = {
 
     async loadUserscriptTegaki() {
       if (QR.oekaki.getTegaki()) { return true; }
-      if (QR.oekaki.loadFailed) { return false; }
       if (QR.oekaki.loadPromise) { return QR.oekaki.loadPromise; }
       QR.oekaki.loadPromise = (async () => {
-        try {
-          // GM_addElement bypasses the page's CSP (which on 4chan only allows hCaptcha scripts).
-          // Direct script-tag injection or new Function() would be blocked.
-          if (typeof GM_addElement !== 'function') {
-            throw new Error('GM_addElement is unavailable; cannot bypass site CSP to load Tegaki.');
-          }
-          const cacheBust = Date.now();
-          const style = GM_addElement(d.head, 'link', {
-            rel: 'stylesheet',
-            href: `https://s.4cdn.org/css/tegaki.${cacheBust}.css`
-          }) as HTMLLinkElement;
-          const script = GM_addElement(d.head, 'script', {
-            src: `https://s.4cdn.org/js/tegaki.min.${cacheBust}.js`
-          }) as HTMLScriptElement;
-          if (!script) {
-            throw new Error('GM_addElement did not return a script element.');
-          }
-          await new Promise<void>((resolve, reject) => {
-            let pending = style ? 2 : 1;
-            const done = () => { if (--pending === 0) resolve(); };
-            $.on(script, 'load', done);
-            $.on(script, 'error', () => reject(new Error('Failed to load Tegaki script.')));
-            if (style) {
-              $.on(style, 'load', done);
-              // CSS failure shouldn't block the editor from working.
-              $.on(style, 'error', done);
-            }
-          });
-          if (!QR.oekaki.getTegaki()) {
-            throw new Error('Tegaki script loaded but did not expose the Tegaki global.');
-          }
-          return true;
-        } catch (error) {
-          console.error(error);
-          QR.oekaki.loadFailed = true;
-          QR.error('Failed to load Tegaki from userscript context.');
-          return false;
-        } finally {
-          QR.oekaki.loadPromise = null;
+        const cacheBust = Date.now();
+        const src = `https://s.4cdn.org/js/tegaki.min.${cacheBust}.js`;
+        if (!$('link[href*="/css/tegaki."]', d.head)) {
+          $.add(d.head, $.el('link', { rel: 'stylesheet', href: `https://s.4cdn.org/css/tegaki.${cacheBust}.css` }));
         }
-      })();
+        const inject = (viaGM: boolean) => new Promise<void>((resolve, reject) => {
+          let script: HTMLScriptElement | null;
+          if (viaGM) {
+            script = GM_addElement(d.head, 'script', { src }) as HTMLScriptElement;
+          } else {
+            script = $.el('script', { src }) as HTMLScriptElement;
+            $.add(d.head, script);
+          }
+          if (!script) { reject(new Error('GM_addElement did not return a script element')); return; }
+          $.on(script, 'load', () => resolve());
+          $.on(script, 'error', () => {
+            $.rm(script);
+            reject(new Error(viaGM ? 'script blocked when added through the userscript manager' : 'script blocked or failed to load'));
+          });
+        });
+        let lastError: unknown = null;
+        const attempts = typeof GM_addElement === 'function' ? [true, false] : [false];
+        for (const viaGM of attempts) {
+          try {
+            await inject(viaGM);
+            if (QR.oekaki.getTegaki()) { return true; }
+            lastError = new Error('script loaded but did not expose the Tegaki global');
+          } catch (error) {
+            lastError = error;
+          }
+        }
+        console.error(lastError);
+        QR.error(`Failed to load Tegaki: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
+        return false;
+      })().finally(() => { QR.oekaki.loadPromise = null; });
       return QR.oekaki.loadPromise;
     },
 

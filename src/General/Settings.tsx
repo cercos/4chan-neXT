@@ -1753,6 +1753,18 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       if (key === 'Settings Descriptions as Tooltips') {
         $.on(input, 'change', () => Settings.onDescriptionTooltipSettingChange(input));
       }
+      if (key === 'Mark Hot Posts') {
+        const span = $.el('span', { className: 'hot-post-threshold', innerHTML: '<input type="number" name="Hot Post Threshold" min="2" max="999" step="1" class="field" title="Replies needed">' });
+        const num = $('input', span) as HTMLInputElement;
+        num.value = String(Conf['Hot Post Threshold']);
+        $.on(num, 'change', function(this: HTMLInputElement) {
+          const n = Math.max(2, Math.round(+this.value) || 5);
+          this.value = String(n);
+          Conf['Hot Post Threshold'] = n;
+          $.set('Hot Post Threshold', n);
+        });
+        $.after($('label', div)!, span);
+      }
       if (key === 'Comment Preview') {
         $.on(input, 'change', () => $.event('QRCommentPreviewChanged'));
       }
@@ -2218,6 +2230,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       'Scrollbar Mark Quotes You',
       'Scrollbar Mark Ghost Posts',
       'Scrollbar Mark Unread Line',
+      'Scrollbar Mark Hot Posts',
       'Scrollbar Marker Position',
       'Scrollbar Marker Hover Preview',
       'Highlight Posts Quoting You',
@@ -3281,6 +3294,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       { type: 'you', onKey: 'Scrollbar Mark Quotes You', colorKey: 'Scroll Marker You Color', opacityKey: 'Scroll Marker You Opacity', matchKey: 'Scroll Marker You Match Highlight', highlightKey: 'Highlight You Color' },
       { type: 'ghost', onKey: 'Scrollbar Mark Ghost Posts', colorKey: 'Scroll Marker Ghost Color', opacityKey: 'Scroll Marker Ghost Opacity', matchKey: 'Scroll Marker Ghost Match Highlight', highlightKey: 'Highlight Ghost Color' },
       { type: 'unread', onKey: 'Scrollbar Mark Unread Line', colorKey: 'Scroll Marker Unread Color', opacityKey: 'Scroll Marker Unread Opacity', matchKey: null, highlightKey: null },
+      { type: 'hot', onKey: 'Scrollbar Mark Hot Posts', colorKey: 'Scroll Marker Hot Color', opacityKey: 'Scroll Marker Hot Opacity', matchKey: null, highlightKey: null },
     ] as const;
     // Changing any of these re-runs syncMarkerColorControls (master, per-row
     // enable, and match toggles all change which marker controls are live).
@@ -3426,6 +3440,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       'Scroll Marker You Color',
       'Scroll Marker Ghost Color',
       'Scroll Marker Unread Color',
+      'Scroll Marker Hot Color',
     ]);
     const markerRefreshKeys = new Set([
       'Scrollbar Markers',
@@ -3433,6 +3448,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       'Scrollbar Mark Quotes You',
       'Scrollbar Mark Ghost Posts',
       'Scrollbar Mark Unread Line',
+      'Scrollbar Mark Hot Posts',
       'Scroll Marker Own Match Highlight',
       'Scroll Marker You Match Highlight',
       'Scroll Marker Ghost Match Highlight',
@@ -6708,6 +6724,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
     '--xt-scroll-marker-own', '--xt-scroll-marker-you', '--xt-scroll-marker-ghost', '--xt-scroll-marker-unread',
     '--xt-scroll-marker-own-opacity', '--xt-scroll-marker-you-opacity',
     '--xt-scroll-marker-ghost-opacity', '--xt-scroll-marker-unread-opacity',
+    '--xt-scroll-marker-hot', '--xt-scroll-marker-hot-opacity',
     '--xt-text-color', '--xt-link-text-color', '--xt-quote-text-color', '--xt-dead-link-text-color',
     '--xt-highlight-own-text', '--xt-highlight-own-link', '--xt-highlight-own-quote', '--xt-highlight-own-dead-link',
     '--xt-highlight-you-text', '--xt-highlight-you-link', '--xt-highlight-you-quote', '--xt-highlight-you-dead-link',
@@ -6870,6 +6887,8 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
     markerVar('--xt-scroll-marker-you-opacity', cv('Scroll Marker You Opacity'));
     markerVar('--xt-scroll-marker-ghost-opacity', cv('Scroll Marker Ghost Opacity'));
     markerVar('--xt-scroll-marker-unread-opacity', cv('Scroll Marker Unread Opacity'));
+    markerVar('--xt-scroll-marker-hot', cv('Scroll Marker Hot Color'));
+    markerVar('--xt-scroll-marker-hot-opacity', cv('Scroll Marker Hot Opacity'));
 
     const baseBackground = Settings.getTextBaseBackground();
     const postBackground = Settings.getPostBaseBackground();
@@ -7320,6 +7339,8 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
         return 'var(--xt-scroll-marker-ghost, #888888)';
       case 'Scroll Marker Unread Color':
         return 'var(--xt-scroll-marker-unread, #ffd400)';
+      case 'Scroll Marker Hot Color':
+        return 'var(--xt-scroll-marker-hot, #ff8c1a)';
       case 'Text Color':
         return 'var(--xt-text-color, #111111)';
       case 'Link Text Color':
@@ -8082,6 +8103,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       'Scrollbar Mark Quotes You',
       'Scrollbar Mark Ghost Posts',
       'Scrollbar Mark Unread Line',
+      'Scrollbar Mark Hot Posts',
       'Scrollbar Marker Position',
       'Scrollbar Marker Hover Preview',
       'Highlight Posts Quoting You',
@@ -8256,10 +8278,12 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       'Scroll Marker You Color',
       'Scroll Marker Ghost Color',
       'Scroll Marker Unread Color',
+      'Scroll Marker Hot Color',
       'Scroll Marker Own Opacity',
       'Scroll Marker You Opacity',
       'Scroll Marker Ghost Opacity',
       'Scroll Marker Unread Opacity',
+      'Scroll Marker Hot Opacity',
       ...stylingOnlyKeys,
       'settings.customCSSEditorTheme',
       'settings.customCSSEditorExpanded',

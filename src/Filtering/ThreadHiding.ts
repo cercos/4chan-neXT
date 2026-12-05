@@ -37,11 +37,12 @@ var ThreadHiding = {
 
   catalogSet(board: Board) {
     if (!$.hasStorage || (g.SITE!.software !== 'yotsuba')) { return; }
-    const hiddenThreads = ThreadHiding.db.get({
+    const saved = ThreadHiding.db.get({
       boardID: board.ID,
       defaultValue: dict()
     });
-    for (var threadID in hiddenThreads) { hiddenThreads[threadID] = true; }
+    const hiddenThreads = dict();
+    for (var threadID in saved) { hiddenThreads[threadID] = true; }
     return localStorage.setItem(`4chan-hide-t-${board}`, JSON.stringify(hiddenThreads));
   },
 
@@ -300,7 +301,14 @@ var ThreadHiding = {
   },
 
   hide(thread: Thread, makeStub: boolean = Conf['Stubs'], reason?: string) {
-    if (thread.isHidden) { return; }
+    if (thread.isHidden) {
+      if (!makeStub && thread.stub) {
+        $.rm(thread.stub);
+        delete thread.stub;
+        thread.nodes.root.hidden = true;
+      }
+      return;
+    }
     const threadRoot = thread.nodes.root;
     thread.isHidden = true;
     Index.updateHideLabel();

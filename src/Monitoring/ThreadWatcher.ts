@@ -72,6 +72,8 @@ var ThreadWatcher = {
   unreaddb: null as any,
   unreadEnabled: false,
   draggingLine: null as any,
+  dragOriginNext: null as ChildNode | null,
+  dragDropped: false,
   hoveredThumbnail: null as any,
   thumbnailHover: null as any,
   syncing: false,
@@ -87,36 +89,49 @@ var ThreadWatcher = {
         return;
       }
       ThreadWatcher.draggingLine = this;
-      this.classList.add('drag');
+      ThreadWatcher.dragOriginNext = this.nextSibling;
+      ThreadWatcher.dragDropped = false;
+      this.classList.add('drag-ghost');
+      setTimeout(() => {
+        this.classList.remove('drag-ghost');
+        if (ThreadWatcher.draggingLine === this) { this.classList.add('drag'); }
+      }, 0);
       if (e.dataTransfer) {
         e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('text/plain', ThreadWatcher.keyFromLine(this));
+        const href = ($('.watcher-link', this) as HTMLAnchorElement | null)?.href;
+        if (href) {
+          e.dataTransfer.setData('text/uri-list', href);
+          e.dataTransfer.setData('text/plain', href);
+        }
       }
     },
     end() {
+      const line = ThreadWatcher.draggingLine;
+      if (line && !ThreadWatcher.dragDropped && ThreadWatcher.list) {
+        ThreadWatcher.list.insertBefore(line, ThreadWatcher.dragOriginNext);
+      }
       ThreadWatcher.clearDragState();
     },
-    enter(this: HTMLElement) {
-      if (ThreadWatcher.draggingLine && ThreadWatcher.draggingLine !== this) {
-        this.classList.add('over');
-      }
-    },
-    leave(this: HTMLElement) {
-      this.classList.remove('over');
-    },
+    enter() {},
+    leave() {},
     over(this: HTMLElement, e: DragEvent) {
-      if (ThreadWatcher.draggingLine && ThreadWatcher.draggingLine !== this) {
-        e.preventDefault();
-        e.dataTransfer!.dropEffect = 'move';
+      const line = ThreadWatcher.draggingLine;
+      if (!line) { return; }
+      e.preventDefault();
+      e.dataTransfer!.dropEffect = 'move';
+      if (line === this) { return; }
+      const { before } = ThreadWatcher.dropPosition(this, e);
+      const ref = before ? this : this.nextSibling;
+      if (ref !== line && line.nextSibling !== ref) {
+        ThreadWatcher.list.insertBefore(line, ref);
       }
     },
-    drop(this: HTMLElement, e: DragEvent) {
-      if (!ThreadWatcher.draggingLine || ThreadWatcher.draggingLine === this) { return; }
+    drop(e: DragEvent) {
+      if (!ThreadWatcher.draggingLine) { return; }
       e.preventDefault();
-      this.classList.remove('over');
-      const { before } = ThreadWatcher.dropPosition(this, e);
-      ThreadWatcher.reorderInDOM(ThreadWatcher.draggingLine, this, before);
-      ThreadWatcher.clearDragState();
+      ThreadWatcher.dragDropped = true;
+      ThreadWatcher.persistOrderFromDOM();
+      ThreadWatcher.refreshIcon();
     }
   },
 
@@ -180,6 +195,8 @@ var ThreadWatcher = {
     $.on(this.refreshButton, 'click', this.buttonFetchAll);
     $.on(this.markReadButton, 'click', this.cb.markAllRead);
     $.on(this.closeButton, 'click', this.toggleWatcher);
+    $.on(this.list, 'dragover', (e: DragEvent) => { if (ThreadWatcher.draggingLine) { e.preventDefault(); } });
+    $.on(this.list, 'drop', ThreadWatcher.drag.drop);
     if (this.attachButton) {
       $.on(this.attachButton, 'click', this.toggleAttach);
     }
@@ -1030,6 +1047,7 @@ var ThreadWatcher = {
       className: 'watcher-link',
       draggable: false
     });
+    if (Conf['Open Threads in New Tab']) { link.target = '_blank'; }
 
     if (ThreadWatcher.showThumbnails()) {
       const thumb = data.thumbURL ?
@@ -1090,7 +1108,6 @@ var ThreadWatcher = {
     for (var event of ['start', 'end', 'enter', 'leave', 'over']) {
       $.on(div, `drag${event}`, ThreadWatcher.drag[event as keyof typeof ThreadWatcher.drag]);
     }
-    $.on(div, 'drop', ThreadWatcher.drag.drop);
     const nodes = [x, link];
     if (Conf['Show Mark Thread Read Icons']) {
       const markRead = $.el('a', {
@@ -1114,10 +1131,6 @@ var ThreadWatcher = {
     return div;
   },
 
-  keyFromLine(line: HTMLElement) {
-    return `${line.dataset.siteID}/${line.dataset.fullID}`;
-  },
-
   threadKey({siteID, boardID, threadID}: { siteID: string; boardID: string; threadID: number | string }) {
     return `${siteID}/${boardID}.${threadID}`;
   },
@@ -1132,23 +1145,8 @@ var ThreadWatcher = {
       ThreadWatcher.draggingLine.classList.remove('drag');
     }
     ThreadWatcher.draggingLine = null;
-    for (const line of $$('#watched-threads > div', ThreadWatcher.list)) {
-      line.classList.remove('over');
-      delete line.dataset.dropBefore;
-    }
-  },
-
-  reorderInDOM(sourceLine: HTMLElement, targetLine: HTMLElement, before: boolean) {
-    if (!sourceLine || !targetLine || sourceLine === targetLine) { return; }
-    const list = ThreadWatcher.list;
-    if (!list) { return; }
-    if (before) {
-      list.insertBefore(sourceLine, targetLine);
-    } else {
-      list.insertBefore(sourceLine, targetLine.nextSibling);
-    }
-    ThreadWatcher.persistOrderFromDOM();
-    ThreadWatcher.refreshIcon();
+    ThreadWatcher.dragOriginNext = null;
+    ThreadWatcher.dragDropped = false;
   },
 
   persistOrderFromDOM() {

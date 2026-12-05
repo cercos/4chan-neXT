@@ -238,7 +238,7 @@ var Main = {
         // Permit the extension's own injected scripts ($.global) via a nonce, so the
         // whitelist still blocks the page's inline scripts but not our page-context code.
         // MathJax v2 evaluates strings internally, so math boards also need 'unsafe-eval'.
-        const extras = [`'nonce-${$.getCSPNonce()}'`];
+        const extras = sources.includes(`'unsafe-inline'`) ? [] : [`'nonce-${$.getCSPNonce()}'`];
         const solverOn = !!solver && solver !== 'off';
         if (mathBoard || solverOn) extras.push(`'unsafe-eval'`);
         if (solverOn) extras.push(`'wasm-unsafe-eval'`);

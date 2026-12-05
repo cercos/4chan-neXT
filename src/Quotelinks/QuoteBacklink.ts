@@ -77,7 +77,14 @@ var QuoteBacklink = {
         }
         $.add(container, nodes);
       }
+      if (post) { QuoteBacklink.markHot(post, containers[0]); }
     }
+  },
+  markHot(post: Post, container: HTMLElement) {
+    if (!Conf['Mark Hot Posts'] || $.hasClass(post.nodes.root, 'hot-post')) { return; }
+    if (container.getElementsByClassName('backlink').length < +Conf['Hot Post Threshold']) { return; }
+    $.addClass(post.nodes.root, 'hot-post');
+    for (const clone of post.clones) { $.addClass(clone.nodes.root, 'hot-post'); }
   },
   secondNode(this: Post) {
     if (this.isClone && (this.origin.isReply || Conf['OP Backlinks'])) {
@@ -88,6 +95,7 @@ var QuoteBacklink = {
     if (!this.isReply && !Conf['OP Backlinks']) { return; }
     const container = QuoteBacklink.getContainer(this.fullID);
     (this.nodes as any).backlinkContainer = container;
+    QuoteBacklink.markHot(this, container);
     if (QuoteBacklink.bottomBacklinks) {
       return $.add(this.nodes.post, container);
     } else {
