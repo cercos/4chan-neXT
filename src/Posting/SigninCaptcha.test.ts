@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const autoSolveNative = vi.fn();
 const continueNative = vi.fn();
+const setStatusMessage = vi.fn();
 let solver: string | null = 'cloud';
 vi.mock('./Captcha.t', () => ({
   default: {
@@ -9,6 +10,7 @@ vi.mock('./Captcha.t', () => ({
     autoSolveNative: (...a: unknown[]) => autoSolveNative(...a),
     continueNative: (...a: unknown[]) => continueNative(...a),
     ensureStatusNode: () => {},
+    setStatusMessage: (...a: unknown[]) => setStatusMessage(...a),
     nativePlan: null,
     nodes: null,
   },
@@ -16,7 +18,7 @@ vi.mock('./Captcha.t', () => ({
 const addStyle = vi.fn();
 const { training, cloud } = vi.hoisted(() => ({
   training: { noteChallenge: vi.fn(), pendingFor: vi.fn(), restorePending: vi.fn(), noteSubmitted: vi.fn(), notePostSuccessful: vi.fn(), sendPending: vi.fn(), enabled: () => true, skipUpload: null as any },
-  cloud: { cloudSolved: vi.fn(() => false), noteCloudAnswer: vi.fn(), noteSubmitted: vi.fn(), postAccepted: vi.fn(), captchaRejected: vi.fn() },
+  cloud: { setPage: vi.fn(), cloudSolved: vi.fn(() => false), noteCloudAnswer: vi.fn(), noteSubmitted: vi.fn(), postAccepted: vi.fn(), captchaRejected: vi.fn() },
 }));
 vi.mock('./CaptchaTrainingLog', () => ({ default: training }));
 vi.mock('./CaptchaCloudReport', () => ({ default: cloud }));
@@ -38,7 +40,7 @@ const fakeTCaptcha = () => {
 
 describe('SigninCaptcha', () => {
   beforeEach(() => {
-    autoSolveNative.mockReset(); continueNative.mockReset(); solver = 'cloud';
+    autoSolveNative.mockReset(); continueNative.mockReset(); setStatusMessage.mockReset(); solver = 'cloud';
     Object.values(training).forEach((f: any) => f?.mockReset?.());
     Object.values(cloud).forEach((f: any) => f?.mockReset?.());
     sessionStorage.clear();
@@ -80,6 +82,104 @@ describe('SigninCaptcha', () => {
     expect(autoSolveNative).not.toHaveBeenCalled();
   });
 
+  it('with the Browser solver, shows one note under the captcha to use Cloud and does not try to solve', () => {
+    solver = 'browser';
+    document.body.innerHTML = '<form id="auth-form"><div><div id="t-root"></div></div><button id="js-send-btn">Send</button></form>';
+    const t = fakeTCaptcha();
+    SigninCaptcha.hook(t);
+    t.setChallenge({ challenge: 'abc', tasks: [{ items: [] }] });
+    const notes = document.querySelectorAll('.fourchanx-signin-note');
+    expect(notes).toHaveLength(1);
+    expect(notes[0].textContent).toMatch(/Cloud/);
+    expect(document.getElementById('t-root')!.nextElementSibling).toBe(notes[0]);
+    expect(autoSolveNative).not.toHaveBeenCalled();
+    expect(training.noteChallenge).toHaveBeenCalled();
+    expect(setStatusMessage).not.toHaveBeenCalled();
+  });
+
+  it('with the Browser solver, the note button switches this tab to Cloud and solves the current captcha', () => {
+    solver = 'browser';
+    document.body.innerHTML = '<div id="t-root"></div>';
+    const t = fakeTCaptcha();
+    SigninCaptcha.hook(t);
+    const challenge = { challenge: 'abc', tasks: [{ items: [] }] };
+    t.setChallenge(challenge);
+    expect(autoSolveNative).not.toHaveBeenCalled();
+    (document.querySelector('.fourchanx-signin-note button') as HTMLButtonElement).click();
+    expect(autoSolveNative).toHaveBeenCalledWith(t, expect.objectContaining({ challenge: 'abc' }), 'cloud');
+    expect(document.querySelector('.fourchanx-signin-note')!.textContent).toMatch(/Using the Cloud solver here/);
+    expect(document.querySelector('.fourchanx-signin-note button')).toBeNull();
+    t.setChallenge({ challenge: 'def', tasks: [{ items: [] }] });
+    expect(autoSolveNative).toHaveBeenLastCalledWith(t, expect.objectContaining({ challenge: 'def' }), 'cloud');
+  });
+
+  it('remembers the Cloud choice for the tab after the sign-in page reloads', () => {
+    solver = 'browser';
+    sessionStorage.setItem('fourchanx-signin-use-cloud', '1');
+    document.body.innerHTML = '<div id="t-root"></div>';
+    const t = fakeTCaptcha();
+    SigninCaptcha.hook(t);
+    t.setChallenge({ challenge: 'abc', tasks: [{ items: [] }] });
+    expect(autoSolveNative).toHaveBeenCalledWith(t, expect.anything(), 'cloud');
+    expect(document.querySelector('.fourchanx-signin-note')!.textContent).toMatch(/Using the Cloud solver here/);
+  });
+
+  it('shows no Browser note with the Cloud solver', () => {
+    document.body.innerHTML = '<div id="t-root"></div>';
+    SigninCaptcha.hook(fakeTCaptcha());
+    expect(document.querySelector('.fourchanx-signin-note')).toBeNull();
+  });
+
+  it('on a report page, auto-solves and notes the captcha as board report', () => {
+    const t = fakeTCaptcha();
+    SigninCaptcha.hook(t, 'report');
+    const challenge = { challenge: 'rep', tasks: [{ items: [] }] };
+    t.setChallenge(challenge);
+    expect(autoSolveNative).toHaveBeenCalledWith(t, challenge, 'cloud');
+    expect(training.noteChallenge).toHaveBeenCalledWith(challenge, 'report');
+    t.respNode.value = '1';
+    document.dispatchEvent(new Event('submit'));
+    expect(JSON.parse(sessionStorage.getItem('fourchanxSigninSubmitted')!).page).toBe('report');
+  });
+
+  it('files an accepted report captcha only when 4chan says Report submitted!', () => {
+    const sub = { id: 'rep', response: '1', at: Date.now(), pending: { challenge: { challenge: 'rep' } }, cloud: false, page: 'report' };
+    sessionStorage.setItem('fourchanxSigninSubmitted', JSON.stringify(sub));
+    document.body.innerHTML = '<h3>Report submitted!</h3>';
+    SigninCaptcha.fileResult('report');
+    expect(training.notePostSuccessful).toHaveBeenCalled();
+    expect(cloud.postAccepted).toHaveBeenCalled();
+    training.notePostSuccessful.mockReset();
+    sessionStorage.setItem('fourchanxSigninSubmitted', JSON.stringify(sub));
+    document.body.innerHTML = '<form><div id="t-root"></div>Report type</form>';
+    SigninCaptcha.fileResult('report');
+    expect(training.notePostSuccessful).not.toHaveBeenCalled();
+  });
+
+  it('counts a wrong report captcha as a Cloud miss, even with the form shown again', () => {
+    sessionStorage.setItem('fourchanxSigninSubmitted', JSON.stringify({ id: 'rep', response: '1', at: Date.now(), pending: null, cloud: true, page: 'report' }));
+    document.body.innerHTML = '<form><div id="t-root"></div>Error: You seem to have mistyped the CAPTCHA.</form>';
+    SigninCaptcha.fileResult('report');
+    expect(cloud.captchaRejected).toHaveBeenCalled();
+  });
+
+  it('does not judge a sign-in submission on a report page or the other way round', () => {
+    sessionStorage.setItem('fourchanxSigninSubmitted', JSON.stringify({ id: 'x', response: '1', at: Date.now(), pending: null, cloud: true, page: 'signin' }));
+    document.body.innerHTML = '<h3>Report submitted!</h3>';
+    SigninCaptcha.fileResult('report');
+    expect(cloud.postAccepted).not.toHaveBeenCalled();
+  });
+
+  it('on a report page with the Browser solver, stays quiet and does not solve', () => {
+    solver = 'browser';
+    document.body.innerHTML = '<div id="pass"><div id="t-root"></div></div>';
+    const t = fakeTCaptcha();
+    SigninCaptcha.hook(t, 'report');
+    t.setChallenge({ challenge: 'rep', tasks: [{ items: [] }] });
+    expect(document.querySelector('.fourchanx-signin-note')).toBeNull();
+    expect(autoSolveNative).not.toHaveBeenCalled();
+  });
+
   it('hooks only once', () => {
     const t = fakeTCaptcha();
     SigninCaptcha.hook(t);
@@ -100,9 +200,10 @@ describe('SigninCaptcha', () => {
     observer.disconnect();
   });
 
-  it('hides 4chan\'s sign-in error line, whenever it appears', () => {
+  it('hides only 4chan\'s sign-in error line', () => {
     SigninCaptcha.init();
-    expect(addStyle).toHaveBeenCalledWith('#js-err-line, #title, .protip { display: none !important; }', 'fourchanx-signin-errline');
+    expect(addStyle).toHaveBeenCalledWith('#js-err-line { display: none !important; }', 'fourchanx-signin-errline');
+    for (const [css] of addStyle.mock.calls) expect(String(css)).not.toMatch(/#title|\.protip/);
   });
 
   it('notes each sign-in captcha for training, as board signin', () => {

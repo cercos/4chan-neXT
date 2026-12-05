@@ -3,6 +3,7 @@ import $ from "../platform/$";
 import ReportPage from './Report/ArchiveReport.html';
 import CSS from "../css/CSS";
 import Captcha from "../Posting/Captcha";
+import SigninCaptcha from "../Posting/SigninCaptcha";
 import { Conf, d, doc, g } from "../globals/globals";
 
 type ReportResult = [string, { success?: string; error?: string }];
@@ -14,6 +15,7 @@ var Report = {
     let match;
     if (!(match = location.search.match(/\bno=(\d+)/))) { return; }
     Captcha.replace.init();
+    SigninCaptcha.initReport();
     this.postID = +match[1];
     return $.ready(this.ready);
   },

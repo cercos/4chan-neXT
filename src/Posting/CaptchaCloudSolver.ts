@@ -2,6 +2,7 @@ import CrossOrigin from "../platform/CrossOrigin";
 import Notice from "../classes/Notice";
 import { parseAnswer, parseServerConfidence, parseSolverNotice, parseTaskConfidence, solverNoticeText } from "./CaptchaSolverLogic";
 import type { SolveResult } from "./CaptchaBrowserSolver";
+import CaptchaCloudReport from "./CaptchaCloudReport";
 
 export const CLOUD_SOLVER_URL = 'https://solve.4chan-next.com/solve';
 const TIMEOUT_MS = 20000;
@@ -11,7 +12,7 @@ export async function cloudSolveTasks(challenge: {tasks?: any[]}): Promise<Solve
   if (!tasks?.length) { throw new Error('No captcha tasks to solve'); }
   const req = await CrossOrigin.ajaxPromise(CLOUD_SOLVER_URL, {
     method: 'POST',
-    body: JSON.stringify({ challenge }),
+    body: JSON.stringify({ challenge, page: CaptchaCloudReport.currentPage() }),
     headers: { 'Content-Type': 'application/json; charset=utf-8' },
     responseType: 'text',
     timeout: TIMEOUT_MS,

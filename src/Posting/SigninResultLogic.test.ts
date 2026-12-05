@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readSubmission, signinVerdict, SUBMISSION_TTL_MS } from './SigninResultLogic';
+import { readSubmission, reportVerdict, signinVerdict, SUBMISSION_TTL_MS } from './SigninResultLogic';
 
 describe('signinVerdict', () => {
   it('counts only a wrong-answer reply as rejected', () => {
@@ -19,12 +19,34 @@ describe('signinVerdict', () => {
   });
 });
 
+describe('reportVerdict', () => {
+  it('counts only "Report submitted!" as accepted', () => {
+    expect(reportVerdict('Report submitted! This window will close in 5 seconds.')).toBe('accepted');
+  });
+
+  it('counts a wrong-captcha reply as rejected', () => {
+    expect(reportVerdict('Error: You seem to have mistyped the CAPTCHA.')).toBe('rejected');
+    expect(reportVerdict('Invalid captcha.')).toBe('rejected');
+  });
+
+  it('leaves anything else unjudged, including the report form shown again', () => {
+    expect(reportVerdict('Report type This post violates a rule. Submit')).toBe('unjudged');
+    expect(reportVerdict('This captcha has expired.')).toBe('unjudged');
+    expect(reportVerdict('')).toBe('unjudged');
+  });
+});
+
 describe('readSubmission', () => {
   const now = 1_000_000;
   const raw = (o: object) => JSON.stringify({ id: 'abc', response: '1203', pending: null, cloud: true, at: now - 1000, ...o });
 
   it('reads a fresh submission', () => {
-    expect(readSubmission(raw({}), now)).toEqual({ id: 'abc', response: '1203', pending: null, cloud: true, at: now - 1000 });
+    expect(readSubmission(raw({}), now)).toEqual({ id: 'abc', response: '1203', pending: null, cloud: true, at: now - 1000, page: 'signin' });
+  });
+
+  it('keeps which page it came from', () => {
+    expect(readSubmission(raw({ page: 'report' }), now)?.page).toBe('report');
+    expect(readSubmission(raw({ page: 'bogus' }), now)?.page).toBe('signin');
   });
 
   it('drops stale, partial or broken ones', () => {
