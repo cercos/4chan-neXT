@@ -597,6 +597,181 @@ audio.controls-added {
 .message a {
   text-decoration: underline;
 }
+/* News header bell */
+#shortcut-news[hidden] {
+  display: none !important;
+}
+#shortcut-news .xt-news-bell.xt-news-urgent,
+#shortcut-news .xt-news-bell.xt-news-urgent .icon {
+  color: hsl(0, 85%, 50%) !important;
+}
+#shortcut-news .xt-news-bell.xt-news-pulse .icon {
+  animation: xt-news-pulse .9s ease-in-out 3;
+  transform-origin: 50% 25%;
+}
+@keyframes xt-news-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.25); opacity: .55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #shortcut-news .xt-news-bell.xt-news-pulse .icon {
+    animation: none;
+  }
+}
+#fourchanx-settings .xt-news-count {
+  display: inline-block;
+  min-width: 1.4em;
+  margin-left: 4px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+  vertical-align: 1px;
+  color: #FFF;
+  background-color: hsl(200, 100%, 38%);
+}
+.section-container > section.section-news {
+  margin-bottom: 0;
+}
+.section-news {
+  --xt-news-line: var(--xt-border, rgba(128, 128, 128, .3));
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+:root.tomorrow .section-news {
+  --xt-news-line: rgba(128, 128, 128, .3);
+}
+.section-news .xt-news-empty {
+  margin: 8px 0;
+  opacity: .8;
+}
+.section-news .xt-news-list {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin: 16px 0 14px;
+}
+.section-news .xt-news-entry {
+  --xt-news-accent: var(--xt-header-link, var(--xt-dead-link, hsl(200, 90%, 45%)));
+  position: relative;
+  padding: 12px 12px 9px;
+  border: 1px solid var(--xt-news-line);
+  border-left: 3px solid transparent;
+  border-radius: 4px;
+}
+.section-news .xt-news-entry.unread {
+  border-left-color: var(--xt-news-accent);
+}
+.section-news .xt-news-entry.xt-news-urgent.unread {
+  background-color: color-mix(in srgb, var(--xt-news-accent) 8%, transparent);
+}
+.section-news .xt-news-entry.expired {
+  opacity: .5;
+}
+.section-news .xt-news-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.section-news .xt-news-tag {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--xt-news-line);
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.4;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  opacity: .7;
+}
+.section-news .xt-news-entry.unread .xt-news-tag {
+  opacity: 1;
+}
+.section-news .xt-news-entry.xt-news-urgent .xt-news-tag {
+  border-color: var(--xt-news-accent);
+  color: var(--xt-background, Canvas);
+  background-color: var(--xt-news-accent);
+  opacity: 1;
+}
+.section-news .xt-news-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.section-news .xt-news-entry.unread .xt-news-title::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  vertical-align: middle;
+  border-radius: 50%;
+  background-color: var(--xt-news-accent);
+}
+.section-news .xt-news-date {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  transform: translateY(-50%);
+  padding: 1px 8px;
+  border: 1px solid var(--xt-news-line);
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  background-color: var(--xt-dialog-bg, var(--xt-background, var(--background, Canvas)));
+  cursor: default;
+}
+.section-news .xt-news-entry.unread .xt-news-date {
+  border-color: var(--xt-news-accent);
+}
+.section-news .xt-news-body {
+  margin-top: 5px;
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  opacity: .9;
+}
+.section-news .xt-news-link {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.section-news .xt-news-checknow {
+  position: sticky;
+  bottom: -8px;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  box-sizing: border-box;
+  margin: 0 -10px -8px;
+  padding: 0 10px;
+  border-top: 1px solid var(--xt-news-line);
+  background-color: var(--xt-dialog-bg, var(--xt-background, var(--background, Canvas)));
+}
+.section-news .xt-news-checknow > button {
+  flex: none;
+}
+.section-news .xt-news-checknote {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  opacity: .7;
+}
 :root.tainted .report-error {
   display: none;
 }
@@ -1358,6 +1533,10 @@ html.highlight-next-global #menu .entry[data-next-status="changed"] {
   white-space: nowrap;
   margin-left: auto;
 }
+.credits > a.tab-selected {
+  padding: 0 4px;
+  border-radius: 3px;
+}
 .imp-exp-result {
   font-size: 11px;
   margin: 0;
@@ -1594,12 +1773,6 @@ div[data-checked="false"] > .suboption-list {
 #xt-settings-overlay .description {
   display: inline;
   opacity: .72;
-}
-#xt-settings-overlay .settings-captcha-box .description {
-  display: block;
-  margin: 0 0 5px 1.55em;
-  font-size: .9em;
-  opacity: .6;
 }
 #xt-settings-overlay div[data-name="Stacked TCaptcha Style"] {
   margin-bottom: 14px;

@@ -83,6 +83,7 @@ export default async function generateMetadata(packageJson, fileName, metaFileNa
 // @connect      www.youtube.com
 // @connect      captcha-upload.4chan-next.workers.dev
 // @connect      solve.4chan-next.com
+// @connect      news.4chan-next.com
 // @connect      *
 `;
   output += meta.grants.map(function (grant) {

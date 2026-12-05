@@ -6,8 +6,8 @@
   },
   "counts": {
     "xt": 259,
-    "next": 448,
-    "added": 183,
+    "next": 450,
+    "added": 185,
     "changed": 5
   },
   "added": [
@@ -169,6 +169,7 @@
     "Show Comment Preview Header Icon",
     "Show Mark All Read Icon",
     "Show Mark Thread Read Icons",
+    "Show News Icon",
     "Show OP Thumbnails",
     "Show QR Drafts Icon",
     "Show Threads With Yous",
@@ -193,7 +194,8 @@
     "Toggle drafts",
     "Undo last hide/filter",
     "Video Duration Badge",
-    "Watch (catalog click)"
+    "Watch (catalog click)",
+    "neXT News"
   ],
   "changed": [
     "Auto Prune",

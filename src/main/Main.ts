@@ -58,6 +58,7 @@ import Nav from "../Miscellaneous/Nav";
 import NormalizeURL from "../Miscellaneous/NormalizeURL";
 import PostJumper from "../Miscellaneous/PostJumper";
 import PSA from "../Miscellaneous/PSA";
+import News from "../Miscellaneous/News";
 import PSAHiding from "../Miscellaneous/PSAHiding";
 import RelativeDates from "../Miscellaneous/RelativeDates";
 import RemoveSpoilers from "../Miscellaneous/RemoveSpoilers";
@@ -1348,6 +1349,7 @@ User agent: ${navigator.userAgent}\
     ['Keybinds',                  Keybinds],
     ['Banner',                    Banner],
     ['Announcements',             PSA],
+    ['neXT News',                 News],
     ['Flash Features',            Flash],
     ['Reply Pruning',             ReplyPruning],
     ['Mod Contact Links',         ModContact],

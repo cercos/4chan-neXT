@@ -40,6 +40,7 @@ import Index from './Index';
 import BoardConfig from './BoardConfig';
 import nextSettingsDiff from '../config/nextSettingsDiff.json';
 import { normalizeCaptchaStyle } from '../Posting/CaptchaStyles';
+import News from '../Miscellaneous/News';
 
 export type StyleVariant = 'sfw' | 'nsfw';
 
@@ -203,6 +204,7 @@ var Settings: any = {
     add('Posting',         this.posting);
     add('Filters',         this.filter);
     add('Keybinds',        this.keybinds);
+    add('News',            News.settingsSection);
     add('Advanced',        this.advanced);
     add('All Settings',    this.allSettings);
 
@@ -469,7 +471,13 @@ var Settings: any = {
         Settings.openSection.call(section);
         Settings.closeCollapsedNav();
       });
-      links.push(link);
+      if (section.title === 'News') {
+        link.hidden = !Conf['neXT News'];
+        News.decorateTab(link);
+        $.prepend($('.credits', dialog), link);
+      } else {
+        links.push(link);
+      }
       if (!defaultLink && section.title === 'General') defaultLink = link;
       if (
         section.title === openSection
@@ -1516,7 +1524,7 @@ var Settings: any = {
 
   allSettings(section: HTMLElement) {
     for (const sectionInfo of Settings.sections) {
-      if (sectionInfo.title === 'All Settings') continue;
+      if (sectionInfo.title === 'All Settings' || sectionInfo.title === 'News') continue;
       const block = $.el('div', {
         className: `settings-section-block section-${sectionInfo.hyphenatedTitle}`,
       });
@@ -1764,6 +1772,15 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
           $.set('Hot Post Threshold', n);
         });
         $.after($('label', div)!, span);
+      }
+      if (key === 'neXT News' || key === 'Show News Icon') {
+        $.on(input, 'change', () => {
+          if (key === 'neXT News') {
+            const tab = $('#fourchanx-settings .tab-news') as HTMLElement | null;
+            if (tab) tab.hidden = !input.checked;
+          }
+          News.refreshUi();
+        });
       }
       if (key === 'Comment Preview') {
         $.on(input, 'change', () => $.event('QRCommentPreviewChanged'));
@@ -2098,6 +2115,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
             ['UI', ['Announcement Hiding', 'Follow Cursor', 'Catalog Links']],
             ['Settings UI', ['Settings Descriptions as Tooltips']],
             ['Notifications', ['Desktop Notifications', 'Posting Success Notifications']],
+            ['News', ['neXT News', 'Show News Icon']],
             ['Keyboard and Navigation', ['Keybinds', 'Comment Expansion', 'Thread Expansion', 'Index Navigation', 'Reply Navigation', 'Unique ID and Capcode Navigation', 'Normalize URL', 'Disable Autoplaying Sounds']]
           ]
         },
@@ -2966,10 +2984,6 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       const captchaBox = stackedRow.closest('details');
       if (captchaBox) {
         captchaBox.classList.add('settings-captcha-box');
-        for (const d of $$('.description', captchaBox)) {
-          const first = d.firstChild;
-          if (first?.nodeType === Node.TEXT_NODE) { first.textContent = ''; }
-        }
       }
       $.get({ 'Captcha Solver': Conf['Captcha Solver'] }, (items: Record<string, any>) => {
         const v = solverChoices.some(([c]) => c === items['Captcha Solver']) ? items['Captcha Solver'] : 'off';

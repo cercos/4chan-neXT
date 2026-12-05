@@ -5,6 +5,15 @@ import meta from '../../package.json';
 const Config = {
   main: {
     'Miscellaneous': {
+      'neXT News': [
+        true,
+        'Get neXT news and announcements. Off hides the News page and bell, and neXT never contacts the news server.'
+      ],
+      'Show News Icon': [
+        true,
+        'Show a bell in the header when there is unread neXT news. Click it to open the News page.',
+        1
+      ],
       'JSON Index': [
         true,
         'Replace the original board index with one supporting searching, sorting, infinite scrolling, and a catalog mode.'
@@ -1726,6 +1735,12 @@ current-archive-text:"Archive"]
   passMessageClosed: false,
 
   'PSAseen': [[]],
+
+  newsFeed: '',
+  newsLastCheck: 0,
+  newsRead: [[]],
+  newsSeeded: false,
+  newsPulsed: [[]],
 
   XEmbedder: 'fxt',
   fxtLang: '',

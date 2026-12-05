@@ -1,10 +1,26 @@
 ## 4chan-neXT changelog
 
-### 1.2.7.8 (2026-12-01)
+### 1.2.7.8 (2026-12-05)
 
-- Fixed settings not responding to taps on mobile.
+- New News page in settings with neXT news and announcements. You can turn off checking for news.
+- New "Mark Hot Posts" setting: posts with enough replies get a 🔥 and an optional scrollbar marker. [#9](https://github.com/cercos/4chan-neXT/issues/9)
+- New "Pause Videos Off-Screen" setting.
+- New optional stats footer for the Thread Watcher, brought over from 4chan-eX. [#12](https://github.com/cercos/4chan-neXT/issues/12)
+- The Captcha Solver now works on the sign-in and report pages. On sign-in, where the Browser solver can't run, a note offers a one-click switch to Cloud.
 - The Invisible captcha layout now shows itself when you need to act: a Cloudflare check you may have to tick, or 4chan's "Please wait a while" with a countdown. It hides again once that's done.
 - Cloud solver answers that 4chan accepts or rejects now help improve its accuracy.
+- Captcha setting descriptions now sit next to their checkboxes like other settings.
+- "Open Threads in New Tab" now applies to the Thread Watcher, and manual sort reorders live while dragging. [#24](https://github.com/cercos/4chan-neXT/issues/24)
+- Icon set changes apply instantly without a reload. Font Awesome icons updated to version 7. [#15](https://github.com/cercos/4chan-neXT/issues/15)
+- Fixed other userscripts being blocked from running. [#22](https://github.com/cercos/4chan-neXT/issues/22)
+- Fixed Tegaki not opening in Chrome. [#26](https://github.com/cercos/4chan-neXT/issues/26)
+- Fixed X/Twitter embedded videos not playing.
+- Fixed the Video Duration Badge getting rate-limited by 4chan. [#8](https://github.com/cercos/4chan-neXT/issues/8)
+- Fixed "Hide stub" on threads and posts already stubbed by a filter. [#30](https://github.com/cercos/4chan-neXT/issues/30)
+- Fixed dragging a watcher row to the tab bar opening a 404. [#24](https://github.com/cercos/4chan-neXT/issues/24)
+- Fixed the per-image spoiler checkbox in the Quick Reply file list. [#25](https://github.com/cercos/4chan-neXT/issues/25)
+- Fixed the index not scrolling to the top after changing sort or mode. [#16](https://github.com/cercos/4chan-neXT/issues/16)
+- Fixed settings not responding to taps on mobile.
 
 ### 1.2.7.7 (2026-11-30)
 
