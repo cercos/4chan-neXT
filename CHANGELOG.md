@@ -9,7 +9,7 @@
 - The Captcha Solver now works on the sign-in and report pages. On sign-in, where the Browser solver can't run, a note offers a one-click switch to Cloud.
 - The Invisible captcha layout now shows itself when you need to act: a Cloudflare check you may have to tick, or 4chan's "Please wait a while" with a countdown. It hides again once that's done.
 - Cloud solver answers that 4chan accepts or rejects now help improve its accuracy.
-- The Browser solver now updates its model automatically and tells you when it does. You can turn this off in the captcha settings.
+- **The Browser solver now updates its model automatically** and tells you when it does. You can turn this off with `Auto-update Browser Model`.
 - Captcha setting descriptions now sit next to their checkboxes like other settings.
 - "Open Threads in New Tab" now applies to the Thread Watcher, and manual sort reorders live while dragging. [#24](https://github.com/cercos/4chan-neXT/issues/24)
 - Icon set changes apply instantly without a reload. Font Awesome icons updated to version 7. [#15](https://github.com/cercos/4chan-neXT/issues/15)
