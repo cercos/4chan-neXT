@@ -2130,7 +2130,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       {
         name: 'Icon Set',
         label: 'Icon style',
-        description: 'Which icon set the script uses for its buttons and UI. Reload the page to apply.',
+        description: 'Which icon set the script uses for its buttons and UI.',
         options: ICON_SETS.map(({ id, name }) => [id, name] as [string, string])
       }
     ]);
@@ -2138,9 +2138,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
     if (iconSetSelect) {
       $.on(iconSetSelect, 'change', function(this: HTMLSelectElement) {
         Icon.setIconSet(this.value);
-        if (confirm('Icon set changed. Reload the page to apply it everywhere?')) {
-          window.location.reload();
-        }
+        Icon.refreshAll();
       });
     }
 
