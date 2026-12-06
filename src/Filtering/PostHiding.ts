@@ -326,7 +326,14 @@ var PostHiding = {
     hideRecursively: boolean = Conf['Recursive Hiding'],
     reason?: string
   ) {
-    if (post.isHidden) return;
+    if (post.isHidden) {
+      if (!makeStub && post.nodes.stub) {
+        $.rm(post.nodes.stub);
+        delete post.nodes.stub;
+        post.nodes.root.hidden = true;
+      }
+      return;
+    }
     post.isHidden = true;
 
     if (hideRecursively) {

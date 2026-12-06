@@ -58,6 +58,7 @@ import Nav from "../Miscellaneous/Nav";
 import NormalizeURL from "../Miscellaneous/NormalizeURL";
 import PostJumper from "../Miscellaneous/PostJumper";
 import PSA from "../Miscellaneous/PSA";
+import News from "../Miscellaneous/News";
 import PSAHiding from "../Miscellaneous/PSAHiding";
 import RelativeDates from "../Miscellaneous/RelativeDates";
 import RemoveSpoilers from "../Miscellaneous/RemoveSpoilers";
@@ -238,7 +239,7 @@ var Main = {
         // Permit the extension's own injected scripts ($.global) via a nonce, so the
         // whitelist still blocks the page's inline scripts but not our page-context code.
         // MathJax v2 evaluates strings internally, so math boards also need 'unsafe-eval'.
-        const extras = [`'nonce-${$.getCSPNonce()}'`];
+        const extras = sources.includes(`'unsafe-inline'`) ? [] : [`'nonce-${$.getCSPNonce()}'`];
         const solverOn = !!solver && solver !== 'off';
         if (mathBoard || solverOn) extras.push(`'unsafe-eval'`);
         if (solverOn) extras.push(`'wasm-unsafe-eval'`);
@@ -571,14 +572,14 @@ var Main = {
     applyMobileLayout(Conf['Mobile Layout'], doc);
     $.onExists(doc, '.ad-cnt, .adg-rects > .desktop', ad => $.onExists(ad, 'img, iframe', () => $.addClass(doc, 'ads-loaded')));
     if (Conf['Autohiding Scrollbar']) { $.addClass(doc, 'autohiding-scrollbar'); }
-    $.ready(function() {
+    $.ready(() => requestAnimationFrame(() => setTimeout(function() {
       const autohiding = ScrollMarkers.measureScrollbarWidth() === 0;
       if (autohiding !== Conf['Autohiding Scrollbar']) {
         Conf['Autohiding Scrollbar'] = autohiding;
         $.set('Autohiding Scrollbar', autohiding);
         (autohiding ? $.addClass : $.rmClass)(doc, 'autohiding-scrollbar');
       }
-    });
+    }, 0)));
     $.addStyle(CSS.sub(CSS.boards), 'fourchanx-css');
     Main.bgColorStyle = $.el('style', {id: 'fourchanx-bgcolor-css'});
 
@@ -935,7 +936,7 @@ var Main = {
       }
       })();
       var threadID = +threadRoot.id.match(/\d*$/)![0];
-      if (!threadID || boardObj.threads.get(threadID)?.nodes.root) { return; }
+      if (!threadID || boardObj.threads.get(threadID)?.nodes.root) { continue; }
       var thread = new Thread(threadID as any, boardObj as any);
       thread.nodes.root = threadRoot;
       threads.push(thread);
@@ -1348,6 +1349,7 @@ User agent: ${navigator.userAgent}\
     ['Keybinds',                  Keybinds],
     ['Banner',                    Banner],
     ['Announcements',             PSA],
+    ['neXT News',                 News],
     ['Flash Features',            Flash],
     ['Reply Pruning',             ReplyPruning],
     ['Mod Contact Links',         ModContact],

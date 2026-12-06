@@ -27,14 +27,26 @@ type IconName = keyof typeof iconSetData['fontAwesome'];
 const lookup = (name: IconName): string => {
   const html = iconSetData[currentSet][name] ?? iconSetData[DEFAULT_ICON_SET][name];
   if (!html) throw new Error(`Icon "${name}" not found.`);
-  return html;
+  return html.replace('<svg ', `<svg data-icon="${name}" `);
 };
 
 var Icon = {
-  /** Switch the active icon set. Already-rendered icons keep their old set until
-   * re-rendered, so callers should reload the page after changing this. */
   setIconSet(set: unknown) {
     currentSet = isIconSet(set) ? set : DEFAULT_ICON_SET;
+  },
+
+  refreshAll(root: ParentNode = document) {
+    const tpl = document.createElement('template');
+    for (const old of Array.from(root.querySelectorAll<SVGElement>('svg[data-icon]'))) {
+      const name = old.getAttribute('data-icon') as IconName;
+      if (!iconSetData[currentSet][name]) continue;
+      tpl.innerHTML = lookup(name);
+      const next = tpl.content.firstElementChild;
+      if (!next) continue;
+      const cls = old.getAttribute('class');
+      if (cls) next.setAttribute('class', cls);
+      old.replaceWith(next);
+    }
   },
 
   /** Sets an icon in an HTML element */

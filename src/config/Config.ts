@@ -5,6 +5,15 @@ import meta from '../../package.json';
 const Config = {
   main: {
     'Miscellaneous': {
+      'neXT News': [
+        true,
+        'Get neXT news and announcements. Off hides the News page and bell, and neXT never contacts the news server.'
+      ],
+      'Show News Icon': [
+        true,
+        'Show a bell in the header when there is unread neXT news. Click it to open the News page.',
+        1
+      ],
       'JSON Index': [
         true,
         'Replace the original board index with one supporting searching, sorting, infinite scrolling, and a catalog mode.'
@@ -29,7 +38,7 @@ const Config = {
       ],
       'Open Threads in New Tab': [
         false,
-        `Make links to threads in the index / ${meta.name} catalog open in a new tab.`
+        `Make links to threads in the index / ${meta.name} catalog / thread watcher open in a new tab.`
       ],
       'External Catalog': [
         false,
@@ -567,6 +576,11 @@ const Config = {
         'Mark the unread line position in the scrollbar.',
         1
       ],
+      'Scrollbar Mark Hot Posts': [
+        true,
+        'Mark hot posts in the scrollbar (needs Mark Hot Posts).',
+        1
+      ],
       'Scrollbar Marker Position': [
         'offset',
         'Where markers are drawn: beside the scrollbar (single or 3 columns) or over the scrollbar (single or 3 columns). Over modes require overlay (floating) scrollbars.',
@@ -778,6 +792,11 @@ const Config = {
         'Fills in captcha answers for you to check before posting.',
         1
       ],
+      'Auto-update Browser Model': [
+        true,
+        'Downloads a newer Browser solver model when one comes out, checking once a day, and tells you when it updates.',
+        1
+      ],
       'Send Captchas for Training': [
         false,
         'Sends the captchas you solve to help train the captcha solver, so it gets more of them right. Only the captcha images and your answers are sent.',
@@ -802,6 +821,11 @@ const Config = {
       'Bottom Backlinks': [
         false,
         'Place backlinks at the bottom of posts.',
+        1
+      ],
+      'Mark Hot Posts': [
+        false,
+        'Mark posts with at least this many replies with a 🔥. Adds a hot-post class for custom styling.',
         1
       ],
       'Quote Inlining': [
@@ -949,6 +973,7 @@ const Config = {
   },
 
   'Default Volume': 1.0,
+  'Pause Videos Off-Screen': 'muted',
   'Thread Watcher Thumbnail Size': 40,
   'Thread Watcher Thumbnail Preview Size': 20,
   'Thread Watcher Max Height': 210,
@@ -1022,6 +1047,10 @@ const Config = {
     'Show Undo Button': [
       false,
       'After "Mark all read", the watcher icon briefly becomes an Undo button with a countdown ring. Click it within a few seconds to restore.'
+    ],
+    'Show Watcher Stats': [
+      false,
+      'Show a footer with counts of watched, unread, quoting-you and dead threads.'
     ],
     'Show Site Prefix': [
       true,
@@ -1280,10 +1309,12 @@ http://eye.swfchan.com/search/?q=%name;types:swf
   'Scroll Marker You Color':     '',
   'Scroll Marker Ghost Color':   '',
   'Scroll Marker Unread Color':  '',
+  'Scroll Marker Hot Color':     '',
   'Scroll Marker Own Opacity':   '',
   'Scroll Marker You Opacity':   '',
   'Scroll Marker Ghost Opacity': '',
   'Scroll Marker Unread Opacity': '',
+  'Scroll Marker Hot Opacity':   '',
   'Scrollbar Marker Position': 'offset',
 
   Index: {
@@ -1377,6 +1408,7 @@ current-archive-text:"Archive"]
   RelativeTime: 'Hover',
 
   backlink: '>>%id',
+  'Hot Post Threshold': 5,
 
   pastedname: 'file',
 
@@ -1709,6 +1741,12 @@ current-archive-text:"Archive"]
 
   'PSAseen': [[]],
 
+  newsFeed: '',
+  newsLastCheck: 0,
+  newsRead: [[]],
+  newsSeeded: false,
+  newsPulsed: [[]],
+
   XEmbedder: 'fxt',
   fxtLang: '',
   fxtUrl: 'https://api.fxtwitter.com',
@@ -1759,8 +1797,8 @@ export const styleVariantKeys = [
   'Catalog Highlight Own Text Color', 'Catalog Highlight Own Subject Color', 'Catalog Highlight Own Link Color', 'Catalog Highlight Own Quote Color', 'Catalog Highlight Own Dead Link Color',
   'Catalog Highlight Watched Text Mode',
   'Catalog Highlight Watched Text Color', 'Catalog Highlight Watched Subject Color', 'Catalog Highlight Watched Link Color', 'Catalog Highlight Watched Quote Color', 'Catalog Highlight Watched Dead Link Color',
-  'Scroll Marker Own Color', 'Scroll Marker You Color', 'Scroll Marker Ghost Color', 'Scroll Marker Unread Color',
-  'Scroll Marker Own Opacity', 'Scroll Marker You Opacity', 'Scroll Marker Ghost Opacity', 'Scroll Marker Unread Opacity',
+  'Scroll Marker Own Color', 'Scroll Marker You Color', 'Scroll Marker Ghost Color', 'Scroll Marker Unread Color', 'Scroll Marker Hot Color',
+  'Scroll Marker Own Opacity', 'Scroll Marker You Opacity', 'Scroll Marker Ghost Opacity', 'Scroll Marker Unread Opacity', 'Scroll Marker Hot Opacity',
   'Scroll Marker Own Match Highlight', 'Scroll Marker You Match Highlight', 'Scroll Marker Ghost Match Highlight',
 ];
 

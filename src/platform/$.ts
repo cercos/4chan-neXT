@@ -412,6 +412,8 @@ $.off = function(el, events, handler) {
 d.addEventListener('click', function(e) {
   const anchor = (e.target as Element | null)?.closest?.('a[href]');
   const href = anchor?.getAttribute('href') || '';
+  const control = (e.target as Element | null)?.closest?.('input, select, textarea, label');
+  if (control && anchor?.contains(control)) return;
   if (/^javascript:\s*;?\s*$/i.test(href)) {
     e.preventDefault();
   }

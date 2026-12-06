@@ -131,7 +131,7 @@
 .fxt-media_container {
   --maxHeightMedia: 300px;
 }
-.fxt-media_container :is(img, video) {
+.fxt-media_container :is(img, video, iframe) {
   display: block;
   width: 100%;
   height: 100%;
@@ -155,12 +155,16 @@
 .fxt-media_contains_3 .fxt-media:first-child {
   grid-row: span 2 / auto;
 }
-.fxt-media_contains_3 .fxt-media :is(img, video) {
+.fxt-media_contains_3 .fxt-media :is(img, video, iframe) {
   max-height: calc(var(--maxHeightMedia) / 2);
 }
-.fxt-media_contains_3 .fxt-media:first-child :is(img, video) {
+.fxt-media_contains_3 .fxt-media:first-child :is(img, video, iframe) {
   max-height: calc(var(--maxHeightMedia) + 4px);
   /* weird spacing even though img/video has block... */
+}
+.fxt-video-frame {
+  border: 0;
+  background-color: #000;
 }
 .fxt-media_video {
   background-color: #000;

@@ -4,11 +4,13 @@ import QR from "./QR";
 import Notice from "../classes/Notice";
 import { stepHorizontal, stepVertical } from "./CaptchaKeyNav";
 import { applyCaptchaStyleClass, captchaNarration, crumbPlan, effectiveCaptchaStyle, invisibleReveal, normalizeCaptchaStyle, showsCrumbs, type CaptchaStyle, isStripTask } from "./CaptchaStyles";
-import { browserSolveTasks, solverReady, warmBrowserSolver, type SolveResult } from "./CaptchaBrowserSolver";
+import { autoUpdateModel, browserSolveTasks, solverReady, warmBrowserSolver, type SolveResult } from "./CaptchaBrowserSolver";
+import { modelUpdatedText } from "./CaptchaBrowserSolverLogic";
 import { extraSolver } from "./CaptchaExtraSolver";
 import { cloudSolveTasks } from "./CaptchaCloudSolver";
 import { advanceSure } from "./CaptchaSolverLogic";
 import CaptchaTrainingLog from "./CaptchaTrainingLog";
+import CaptchaCloudReport from "./CaptchaCloudReport";
 import { parseWaitSeconds } from "./CaptchaWaitLogic";
 
 type AutoSolver = string;
@@ -23,6 +25,9 @@ import { svgPathData as circleNotchSvg, width as circleNotchW, height as circleN
 import { svgPathData as circleXmarkSvg, width as circleXmarkW, height as circleXmarkH } from "@fas/faCircleXmark";
 
 type CaptchaState = 'idle' | 'loading' | 'ready' | 'complete' | 'failed' | 'expired';
+
+const FRAME_CHECK_MS = 3000;
+const CHECK_MESSAGE = 'Cloudflare is checking the connection. Tick the box if it asks.';
 
 const getTCaptcha = () => window.TCaptcha || (window as any).wrappedJSObject?.TCaptcha || (typeof unsafeWindow !== 'undefined' ? unsafeWindow.TCaptcha : undefined); // loose: vendor global wrappedJSObject
 
@@ -53,10 +58,12 @@ const CaptchaT = {
     $.addClass(QR.nodes.el, 'has-captcha', 'captcha-t');
     $.after(QR.nodes.com.parentNode, root);
 
-    $.on(d, 'QRPostSuccessful', () => { CaptchaTrainingLog.notePostSuccessful(); });
+    CaptchaTrainingLog.skipUpload = (id) => CaptchaCloudReport.cloudSolved(id);
+    $.on(d, 'QRPostSuccessful', () => { CaptchaTrainingLog.notePostSuccessful(); CaptchaCloudReport.postAccepted(); });
     CaptchaTrainingLog.sendPending();
     if (Conf['Captcha Solver'] === 'browser') {
       solverReady().then(ok => ok && warmBrowserSolver()).catch(err => console.warn('[Captcha Solver: browser]', err));
+      if (Conf['Auto-update Browser Model']) autoUpdateModel().then(info => { if (info) { new Notice('success', modelUpdatedText(info), 10); } }).catch(err => console.warn('[Captcha Solver: model update]', err));
     }
   },
 
@@ -280,6 +287,7 @@ const CaptchaT = {
     if (response) {
       if (!challenge) { return null; }
       CaptchaTrainingLog.noteSubmitted(challenge, response);
+      CaptchaCloudReport.noteSubmitted(challenge, response);
       return {
         't-response': response,
         't-challenge': challenge,
@@ -459,7 +467,7 @@ const CaptchaT = {
     const reveal = invisibleReveal(this.currentStyle(), this.solving, !!this.cachedButtons?.length);
     root.classList.toggle('fourchanx-captcha-reveal', reveal);
     const tipShowing = !this.invisibleTipDismissed && root.classList.contains('captcha-t-state-idle');
-    root.classList.toggle('fourchanx-captcha-collapsed', this.currentStyle() === 'invisible' && !reveal && !tipShowing);
+    root.classList.toggle('fourchanx-captcha-collapsed', this.currentStyle() === 'invisible' && !reveal && !tipShowing && !this.attention);
     if (this.currentStyle() !== 'invisible') { this.showSubmitBadge(null); }
   },
 
@@ -594,7 +602,57 @@ const CaptchaT = {
     if (this.currentStyle() === 'invisible') { this.showSubmitBadge(badge.cloneNode(true) as HTMLElement); }
   },
 
-  onCaptchaWait(seconds: number) {
+  // 4chan's captcha frame (#t-frame) only lives until the captcha arrives, normally a second or two.
+  // Still there after FRAME_CHECK_MS means Cloudflare is checking inside it, which may need a tap.
+  watchFrame() {
+    clearInterval(this.frameWatch);
+    const started = Date.now();
+    this.frameWatch = setInterval(() => {
+      const frame = getTCaptcha()?.frameNode as HTMLElement | null | undefined;
+      if (!frame?.isConnected) {
+        clearInterval(this.frameWatch);
+        if (this.attention === 'check') { this.setAttention(''); }
+        return;
+      }
+      if (this.attention !== 'check' && Date.now() - started >= FRAME_CHECK_MS) { this.setAttention('check'); }
+    }, 500);
+  },
+
+  showWait(seconds: number, message: string) {
+    clearInterval(this.waitTicker);
+    if (!(seconds > 0) || this.currentStyle() !== 'invisible') { return; }
+    const until = Date.now() + seconds * 1000;
+    const text = (message || 'Please wait a while.').replace(/\s*\d+\s*(?:seconds?|s)\b.*$/i, '').trim() || 'Please wait a while.';
+    const tick = () => {
+      const left = Math.ceil((until - Date.now()) / 1000);
+      if (left <= 0) {
+        clearInterval(this.waitTicker);
+        if (this.attention === 'wait') { this.setAttention(''); }
+        return;
+      }
+      this.setAttention('wait', `${text} (${left}s)`);
+    };
+    tick();
+    this.waitTicker = setInterval(tick, 1000);
+  },
+
+  setAttention(kind: '' | 'check' | 'wait', text = '') {
+    const was = this.attention;
+    this.attention = kind;
+    $('#qr')?.classList.toggle('fourchanx-captcha-check', kind === 'check');
+    const hint = this.nodes?.container ? $('.fourchanx-captcha-load-hint', this.nodes.container) : null;
+    if (kind === 'check') {
+      this.setStatusMessage(CHECK_MESSAGE, 'loading');
+    } else if (kind === 'wait') {
+      this.setStatusMessage(text, 'expired');
+    } else if (was && hint && (hint.textContent?.includes(CHECK_MESSAGE) || /\(\d+s\)\s*$/.test(hint.textContent || ''))) {
+      this.setStatusMessage('', 'idle');
+    }
+    this.syncReveal();
+  },
+
+  onCaptchaWait(seconds: number, message = '') {
+    this.showWait(seconds, message);
     this.showSubmitBadge(null);
     if (!(seconds > 0) || !this.pendingSubmitIntent) { return; }
     QR.cooldown.addCaptchaWait(seconds);
@@ -609,7 +667,7 @@ const CaptchaT = {
     this.showSubmitBadge(null);
     const seconds = parseWaitSeconds(message);
     if (seconds > 0) {
-      this.onCaptchaWait(seconds);
+      this.onCaptchaWait(seconds, message);
       return;
     }
     this.pendingSubmitIntent = false;
@@ -703,14 +761,6 @@ const CaptchaT = {
     if (/error|failed|couldn\'t|mistyped|malfunctioned/.test(plain)) { return 'failed'; }
     if (/loading/.test(plain)) { return 'loading'; }
     return 'idle';
-  },
-
-  formatTaskMessage(text: string, state: CaptchaState) {
-    const icon = captchaStatusIcons[state as keyof typeof captchaStatusIcons] || captchaStatusIcons.idle;
-    return `<div id="t-desc" class="tcaptcha-message state-${state}">` +
-      `<span class="tcaptcha-message-icon" aria-hidden="true">${icon}</span>` +
-      `<span class="tcaptcha-message-text">${text || ''}</span>` +
-    `</div>`;
   },
 
   ensureProgressNode() {
@@ -896,6 +946,11 @@ const CaptchaT = {
   // submit the same post. Cleared whenever the captcha leaves the complete state.
   _autoSubmitted: false,
   pendingSubmitIntent: false,
+  // Invisible mode stays out of the way until you have to act: '' none, 'check' a Cloudflare check
+  // in 4chan's captcha frame, 'wait' 4chan's "Please wait a while" before the next captcha.
+  attention: '' as '' | 'check' | 'wait',
+  frameWatch: 0 as any,
+  waitTicker: 0 as any,
   challengeExpiresAt: 0,
   expiryTimer: 0 as any,
   // loose: late-assigned singleton state
@@ -1065,6 +1120,7 @@ const CaptchaT = {
     const logAs = extraSolver && used === extraSolver.id ? (extraSolver.logAs || used) : used;
     console.log(`[Captcha Solver: ${used}]`, result.answer, 'confidence', result.confidence);
     CaptchaTrainingLog.noteSolverAnswer(token, result.answer, result.confidence, used === 'cloud' ? 'browser' : logAs);
+    if (used === 'cloud' && token) { CaptchaCloudReport.noteCloudAnswer(token, result.answer); }
     const root: HTMLElement | undefined = this.nodes?.root;
     if (root) {
       root.dataset.solverChallenge = token;
@@ -1528,6 +1584,7 @@ const CaptchaT = {
         #qr.fourchanx-captcha-style-invisible.fourchanx-captcha-reveal #t-task { animation: fourchanx-captcha-reveal .2s ease-out; }
         @keyframes fourchanx-captcha-reveal { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
         #qr.fourchanx-captcha-style-invisible.fourchanx-captcha-collapsed .captcha-root { display: none !important; }
+        #qr.fourchanx-captcha-check #t-frame { height: 260px !important; }
         #qr .fourchanx-qr-submit-badge { position: absolute; display: flex; align-items: center; justify-content: center; pointer-events: none; box-sizing: border-box; z-index: 1; }
         #qr .fourchanx-qr-submit-badge .fourchanx-captcha-badge { font-size: 12px; }
         #qr .fourchanx-qr-submit-badge { transition: opacity .3s ease; }
@@ -1569,7 +1626,16 @@ const CaptchaT = {
       const setTicketTimer = TCaptcha.__fourchanXOriginal.setTicketTimer;
       TCaptcha.setTicketTimer = function(json: any) { // loose: vendor TCaptcha reply JSON
         setTicketTimer.call(this, json);
-        CaptchaT.onCaptchaWait(Number(json?.pcd) || parseWaitSeconds(json?.pcd_msg || ''));
+        CaptchaT.onCaptchaWait(Number(json?.pcd) || parseWaitSeconds(json?.pcd_msg || ''), json?.pcd_msg || '');
+      };
+    }
+    if (typeof TCaptcha.load === 'function' && !TCaptcha.__fourchanXLoadHooked) {
+      TCaptcha.__fourchanXLoadHooked = true;
+      const load = TCaptcha.load;
+      TCaptcha.load = function(...args: any[]) { // loose: vendor TCaptcha.load(board, thread, ticketResp)
+        const out = load.apply(this, args);
+        CaptchaT.watchFrame();
+        return out;
       };
     }
 

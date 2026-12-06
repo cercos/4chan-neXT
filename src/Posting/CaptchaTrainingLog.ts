@@ -95,6 +95,12 @@ const CaptchaTrainingLog = {
 
   enabled() { return !!Conf['Send Captchas for Training']; },
 
+  // Set by the captcha code: true for captchas the Cloud solved. Those are not uploaded, because the Cloud already
+  // has their images; its report after posting brings the accepted answer instead.
+  skipUpload: null as ((id: string) => boolean) | null,
+
+  contributor(): Promise<string> { return contributorId(); },
+
   noteChallenge(challenge: any, board: string) { // loose: raw TCaptcha `twister` JSON
     if (!this.enabled() || !challenge?.challenge || !challenge?.tasks?.length) { return; }
     pending.set(challenge.challenge, { challenge, board, loadedAt: Date.now() });
@@ -114,6 +120,15 @@ const CaptchaTrainingLog = {
     p.localConfidence = confidence;
   },
 
+  pendingFor(id: string): PendingChallenge | undefined {
+    return pending.get(id);
+  },
+
+  restorePending(p: PendingChallenge) {
+    if (!this.enabled() || !p?.challenge?.challenge) { return; }
+    pending.set(p.challenge.challenge, p);
+  },
+
   noteSubmitted(id: string, response: string) {
     lastSubmitted = pending.has(id) && response ? { id, response } : null;
   },
@@ -124,7 +139,7 @@ const CaptchaTrainingLog = {
     if (!sub || !this.enabled()) { return; }
     const p = pending.get(sub.id);
     pending.delete(sub.id);
-    if (!p) { return; }
+    if (!p || this.skipUpload?.(sub.id)) { return; }
     const record = buildTrainingRecord(p, sub.response, Date.now());
     if (!record) { return; }
     try {

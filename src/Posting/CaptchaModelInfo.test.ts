@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { modelLabel, modelUpdateAvailable, parseModelInfo } from './CaptchaBrowserSolverLogic';
+import { modelLabel, modelName, modelUpdateAvailable, parseModelInfo } from './CaptchaBrowserSolverLogic';
 
 describe('model info', () => {
   it('reads a numeric version with a display label', () => {
@@ -29,5 +29,10 @@ describe('model info', () => {
     expect(modelUpdateAvailable(m(1.2), m(1.1))).toBe(true);
     expect(modelUpdateAvailable(m(1.2), m(1.2007))).toBe(true);
     expect(modelUpdateAvailable(m(1.2), m(1.2))).toBe(false);
+  });
+
+  it('shows the model name to users, or the version when there is none', () => {
+    expect(modelName(parseModelInfo({ version: 1.2004, label: '1.2.4', run: 48, runName: 'Swift', format: 1 })!)).toBe('Swift');
+    expect(modelName(parseModelInfo({ version: 1.2, label: '1.2', format: 1 })!)).toBe('v1.2');
   });
 });

@@ -32,15 +32,12 @@ New users should start with the [User Guide](./docs/user-guide.md).
 
 ## Current Release
 
-`1.2.7.7` (2026-11-30)
+`1.2.7.8` (2026-12-05)
 
-- Dōgiri got a big rework: it's quicker to work with and the editor is much more capable, working more like a regular video editor.
-- Added a Cloud option to the Captcha Solver, so there's no engine or model to download.
-- The captcha layouts are back (Stack, Classic, Inline and Dots), plus a new Invisible layout that solves in the background while you post.
-- `Stacked TCaptcha` is now `Enhanced Captcha`, with easier-to-follow settings.
-
-> [!WARNING]
-> **Custom CSS users:** the Quick Reply captcha area and the Dōgiri editor were rebuilt in this release, so their elements have changed. Custom CSS or userstyles that target either will likely need updating. The Quick Reply now has classes for the captcha layout (`fourchanx-captcha-style-stack`, `-classic`, `-inline`, `-dots`, `-invisible`) and state (`captcha-t-state-loading`, `-ready`, `-complete`, ...) to hook new rules onto. See [docs/styling-hooks.md](./docs/styling-hooks.md).
+- New News page in settings for neXT news and announcements.
+- The Captcha Solver now works on the sign-in and report pages, and the Browser solver updates its model automatically.
+- New Mark Hot Posts and Pause Videos Off-Screen settings, plus Thread Watcher improvements.
+- Fixes for other userscripts being blocked, Tegaki in Chrome, X/Twitter videos and more.
 
 See [CHANGELOG.md](./CHANGELOG.md) for full release notes.
 

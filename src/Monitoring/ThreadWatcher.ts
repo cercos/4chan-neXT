@@ -68,9 +68,12 @@ var ThreadWatcher = {
   tileMenu: null as any,
   tileMenuTarget: null as any,
   scrollMore: null as any,
+  stats: null as HTMLElement | null,
   unreaddb: null as any,
   unreadEnabled: false,
   draggingLine: null as any,
+  dragOriginNext: null as ChildNode | null,
+  dragDropped: false,
   hoveredThumbnail: null as any,
   thumbnailHover: null as any,
   syncing: false,
@@ -86,36 +89,49 @@ var ThreadWatcher = {
         return;
       }
       ThreadWatcher.draggingLine = this;
-      this.classList.add('drag');
+      ThreadWatcher.dragOriginNext = this.nextSibling;
+      ThreadWatcher.dragDropped = false;
+      this.classList.add('drag-ghost');
+      setTimeout(() => {
+        this.classList.remove('drag-ghost');
+        if (ThreadWatcher.draggingLine === this) { this.classList.add('drag'); }
+      }, 0);
       if (e.dataTransfer) {
         e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('text/plain', ThreadWatcher.keyFromLine(this));
+        const href = ($('.watcher-link', this) as HTMLAnchorElement | null)?.href;
+        if (href) {
+          e.dataTransfer.setData('text/uri-list', href);
+          e.dataTransfer.setData('text/plain', href);
+        }
       }
     },
     end() {
+      const line = ThreadWatcher.draggingLine;
+      if (line && !ThreadWatcher.dragDropped && ThreadWatcher.list) {
+        ThreadWatcher.list.insertBefore(line, ThreadWatcher.dragOriginNext);
+      }
       ThreadWatcher.clearDragState();
     },
-    enter(this: HTMLElement) {
-      if (ThreadWatcher.draggingLine && ThreadWatcher.draggingLine !== this) {
-        this.classList.add('over');
-      }
-    },
-    leave(this: HTMLElement) {
-      this.classList.remove('over');
-    },
+    enter() {},
+    leave() {},
     over(this: HTMLElement, e: DragEvent) {
-      if (ThreadWatcher.draggingLine && ThreadWatcher.draggingLine !== this) {
-        e.preventDefault();
-        e.dataTransfer!.dropEffect = 'move';
+      const line = ThreadWatcher.draggingLine;
+      if (!line) { return; }
+      e.preventDefault();
+      e.dataTransfer!.dropEffect = 'move';
+      if (line === this) { return; }
+      const { before } = ThreadWatcher.dropPosition(this, e);
+      const ref = before ? this : this.nextSibling;
+      if (ref !== line && line.nextSibling !== ref) {
+        ThreadWatcher.list.insertBefore(line, ref);
       }
     },
-    drop(this: HTMLElement, e: DragEvent) {
-      if (!ThreadWatcher.draggingLine || ThreadWatcher.draggingLine === this) { return; }
+    drop(e: DragEvent) {
+      if (!ThreadWatcher.draggingLine) { return; }
       e.preventDefault();
-      this.classList.remove('over');
-      const { before } = ThreadWatcher.dropPosition(this, e);
-      ThreadWatcher.reorderInDOM(ThreadWatcher.draggingLine, this, before);
-      ThreadWatcher.clearDragState();
+      ThreadWatcher.dragDropped = true;
+      ThreadWatcher.persistOrderFromDOM();
+      ThreadWatcher.refreshIcon();
     }
   },
 
@@ -136,6 +152,7 @@ var ThreadWatcher = {
     this.status = $('#watcher-status', this.dialog);
     this.list   = $('#watched-threads', this.dialog);
     this.scrollMore = $('.watcher-scroll-more', this.dialog);
+    this.stats = $('#watcher-stats', this.dialog);
     this.refreshButton = $('.refresh', this.dialog);
     this.markReadButton = $('.mark-read', this.dialog);
     this.menuButton = $('.menu-button', this.dialog);
@@ -178,6 +195,8 @@ var ThreadWatcher = {
     $.on(this.refreshButton, 'click', this.buttonFetchAll);
     $.on(this.markReadButton, 'click', this.cb.markAllRead);
     $.on(this.closeButton, 'click', this.toggleWatcher);
+    $.on(this.list, 'dragover', (e: DragEvent) => { if (ThreadWatcher.draggingLine) { e.preventDefault(); } });
+    $.on(this.list, 'drop', ThreadWatcher.drag.drop);
     if (this.attachButton) {
       $.on(this.attachButton, 'click', this.toggleAttach);
     }
@@ -1028,6 +1047,7 @@ var ThreadWatcher = {
       className: 'watcher-link',
       draggable: false
     });
+    if (Conf['Open Threads in New Tab']) { link.target = '_blank'; }
 
     if (ThreadWatcher.showThumbnails()) {
       const thumb = data.thumbURL ?
@@ -1088,7 +1108,6 @@ var ThreadWatcher = {
     for (var event of ['start', 'end', 'enter', 'leave', 'over']) {
       $.on(div, `drag${event}`, ThreadWatcher.drag[event as keyof typeof ThreadWatcher.drag]);
     }
-    $.on(div, 'drop', ThreadWatcher.drag.drop);
     const nodes = [x, link];
     if (Conf['Show Mark Thread Read Icons']) {
       const markRead = $.el('a', {
@@ -1112,10 +1131,6 @@ var ThreadWatcher = {
     return div;
   },
 
-  keyFromLine(line: HTMLElement) {
-    return `${line.dataset.siteID}/${line.dataset.fullID}`;
-  },
-
   threadKey({siteID, boardID, threadID}: { siteID: string; boardID: string; threadID: number | string }) {
     return `${siteID}/${boardID}.${threadID}`;
   },
@@ -1130,34 +1145,8 @@ var ThreadWatcher = {
       ThreadWatcher.draggingLine.classList.remove('drag');
     }
     ThreadWatcher.draggingLine = null;
-    for (const line of $$('#watched-threads > div', ThreadWatcher.list)) {
-      line.classList.remove('over');
-      delete line.dataset.dropBefore;
-    }
-  },
-
-  reorderInDOM(sourceLine: HTMLElement, targetLine: HTMLElement, before: boolean) {
-    if (!sourceLine || !targetLine || sourceLine === targetLine) { return; }
-    const list = ThreadWatcher.list;
-    if (!list) { return; }
-    if (before) {
-      list.insertBefore(sourceLine, targetLine);
-    } else {
-      list.insertBefore(sourceLine, targetLine.nextSibling);
-    }
-    ThreadWatcher.persistOrderFromDOM();
-    ThreadWatcher.refreshIcon();
-  },
-
-  persistOrder(threadsArg?: any[]) { // loose: array of dynamic watcher records
-    const threads: any[] = threadsArg || ThreadWatcher.getAll(false, true);
-    for (let i = 0; i < threads.length; i++) {
-      const thread = threads[i];
-      const order = i + 1;
-      if (thread.data.order === order) { continue; }
-      thread.data.order = order;
-      ThreadWatcher.db.extend({siteID: thread.siteID, boardID: thread.boardID, threadID: +thread.threadID, val: {order}});
-    }
+    ThreadWatcher.dragOriginNext = null;
+    ThreadWatcher.dragDropped = false;
   },
 
   persistOrderFromDOM() {
@@ -1253,7 +1242,38 @@ var ThreadWatcher = {
     }
   },
 
+  refreshStats() {
+    const footer = ThreadWatcher.stats;
+    if (!footer) { return; }
+    footer.hidden = !Conf['Show Watcher Stats'];
+    if (footer.hidden) { return; }
+    let total = 0, unread = 0, quotingYou = 0, dead = 0;
+    for (const siteID in ThreadWatcher.db.data) {
+      const boards = ThreadWatcher.db.data[siteID]?.boards;
+      if (!boards || (typeof boards !== 'object')) { continue; }
+      for (const boardID in boards) {
+        const threads = boards[boardID];
+        for (const threadID in threads) {
+          const data = threads[threadID];
+          if (!data || (typeof data !== 'object')) { continue; }
+          total++;
+          unread += data.unread || 0;
+          if (data.isDead) { dead++; }
+          if ((data.quotingYou || 0) > (data.dismiss || 0)) { quotingYou++; }
+        }
+      }
+    }
+    const shown = ThreadWatcher.list.childElementCount;
+    const parts = [shown !== total ? `${shown} shown · ${total} watched` : `${total} watched`];
+    if (ThreadWatcher.unreadEnabled && Conf['Show Unread Count']) {
+      parts.push(`${unread} unread`, `${quotingYou} quoting you`);
+    }
+    parts.push(`${dead} dead`);
+    footer.textContent = parts.join(' · ');
+  },
+
   refreshIcon() {
+    ThreadWatcher.refreshStats();
     for (var className of ['replies-unread', 'replies-quoting-you']) {
       ThreadWatcher.shortcut.classList.toggle(className, !!$(`.${className}`, ThreadWatcher.dialog));
     }
@@ -2041,7 +2061,7 @@ var ThreadWatcher = {
 
       // Settings checkbox entries, grouped into submenus to save vertical space:
       const automationNames = ['Auto Update Thread Watcher', 'Auto Watch', 'Auto Watch Reply', 'Auto Prune', 'Auto Prune Read Only'];
-      const displayNames = ['Show Page', 'Show Unread Count', 'Show Mark All Read Icon', 'Show Mark Thread Read Icons', 'Show Undo Button', 'Show Site Prefix'];
+      const displayNames = ['Show Page', 'Show Unread Count', 'Show Mark All Read Icon', 'Show Mark Thread Read Icons', 'Show Undo Button', 'Show Site Prefix', 'Show Watcher Stats'];
       // Names that live in a submenu or have their own dedicated control, so they
       // shouldn't also appear as a standalone top-level checkbox.
       const grouped = new Set([...automationNames, ...displayNames, 'Show OP Thumbnails', 'Thread Watcher Thumbnail Hover']);
@@ -2095,7 +2115,7 @@ var ThreadWatcher = {
       $.on(entry.el, 'mousedown', e => e.stopPropagation());
       $.on(entry.el, 'click', e => e.stopPropagation());
       $.on(input, 'change', $.cb.checked);
-      if (['Current Board', 'Show Page', 'Show Unread Count', 'Show Mark All Read Icon', 'Show Site Prefix', 'Show Mark Thread Read Icons'].includes(name))
+      if (['Current Board', 'Show Page', 'Show Unread Count', 'Show Mark All Read Icon', 'Show Site Prefix', 'Show Mark Thread Read Icons', 'Show Watcher Stats'].includes(name))
         $.on(input, 'change', () => ThreadWatcher.refresh());
       if (['Show Page', 'Show Unread Count', 'Auto Update Thread Watcher'].includes(name))
         $.on(input, 'change', ThreadWatcher.fetchAuto);

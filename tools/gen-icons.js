@@ -27,12 +27,23 @@ const attr = (svg, name) => (svg.match(new RegExp(`${name}="([^"]*)"`)) || [, ''
 
 // Build a per-file builder. `stroke: true` carries stroke presentation attributes
 // onto the root (for outline sets like Lucide/Tabler); otherwise it is a fill set.
-const fileSet = (dir, { stroke = false, defaultVb = '0 0 24 24' } = {}) => (name) => {
+const fileSet = (dir, { stroke = false, defaultVb = '0 0 24 24', vbOverride = {} } = {}) => (name) => {
   const src = readFileSync(resolve(root, 'node_modules', dir, `${name}.svg`), 'utf8');
-  const vb = attr(src, 'viewBox') || defaultVb;
+  const vb = vbOverride[name] || attr(src, 'viewBox') || defaultVb;
   const head = stroke
     ? `viewBox="${vb}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`
     : `viewBox="${vb}" fill="currentColor"`;
+  return `${SVG_OPEN} ${head}>${innerOf(src)}</svg>`;
+};
+
+// One-off glyph from another folder or style than its set's default.
+// mode 'fill': solid glyph; 'stroke': outline glyph; 'strokeFill': outline glyph filled in.
+const glyph = (file, mode = 'fill', strokeWidth = 2) => () => {
+  const src = readFileSync(resolve(root, 'node_modules', file), 'utf8');
+  const vb = attr(src, 'viewBox') || '0 0 24 24';
+  const head = mode === 'fill'
+    ? `viewBox="${vb}" fill="currentColor"`
+    : `viewBox="${vb}" fill="${mode === 'strokeFill' ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round"`;
   return `${SVG_OPEN} ${head}>${innerOf(src)}</svg>`;
 };
 
@@ -50,7 +61,7 @@ const CANON = [
   'link', 'pencil', 'clipboard', 'clock', 'shuffle', 'undo', 'download', 'bookOpen',
   'shrink', 'heart', 'caretRight', 'caretLeft', 'caretDown', 'scissors', 'xmark', 'check',
   'arrowRightLong', 'plus', 'squarePlus', 'squareMinus', 'play', 'stop', 'arrowUpLong',
-  'arrowDownLong', 'bars', 'barsStaggered', 'sliders', 'film', 'grid', 'magnifyingGlass',
+  'arrowDownLong', 'bars', 'barsStaggered', 'sliders', 'film', 'grid', 'magnifyingGlass', 'bell', 'bellSolid',
 ];
 
 const SETS = [
@@ -69,6 +80,7 @@ const SETS = [
       arrowDownLong: ['solid', 'faArrowDownLong'], bars: ['solid', 'faBars'], barsStaggered: ['solid', 'faBarsStaggered'],
       sliders: ['solid', 'faSliders'], film: ['solid', 'faFilm'], grid: ['solid', 'faTableCellsLarge'],
       magnifyingGlass: ['solid', 'faMagnifyingGlass'],
+      bell: ['regular', 'faBell'], bellSolid: ['solid', 'faBell'],
     },
   },
   {
@@ -81,10 +93,11 @@ const SETS = [
       squareMinus: 'square-minus', play: 'play', stop: 'square', arrowUpLong: 'arrow-up', arrowDownLong: 'arrow-down',
       bars: 'menu', barsStaggered: 'align-left', sliders: 'sliders-horizontal', film: 'film', grid: 'layout-grid',
       magnifyingGlass: 'search',
+      bell: 'bell', bellSolid: glyph('lucide-static/icons/bell.svg', 'strokeFill'),
     },
   },
   {
-    id: 'material', build: fileSet('@material-design-icons/svg/filled'), map: {
+    id: 'material', build: fileSet('@material-design-icons/svg/filled', { vbOverride: { build: '-2 -2 28 28' } }), map: {
       image: 'image', eye: 'visibility', expand: 'open_in_full', comment: 'comment', circleQuestion: 'help',
       refresh: 'refresh', wrench: 'build', bolt: 'bolt', link: 'link', pencil: 'edit', clipboard: 'content_paste',
       clock: 'schedule', shuffle: 'shuffle', undo: 'undo', download: 'download', bookOpen: 'menu_book',
@@ -93,6 +106,7 @@ const SETS = [
       plus: 'add', squarePlus: 'add_box', squareMinus: 'indeterminate_check_box', play: 'play_arrow', stop: 'stop',
       arrowUpLong: 'arrow_upward', arrowDownLong: 'arrow_downward', bars: 'menu', barsStaggered: 'notes', sliders: 'tune', film: 'movie',
       grid: 'grid_view', magnifyingGlass: 'search',
+      bell: glyph('@material-design-icons/svg/outlined/notifications.svg'), bellSolid: 'notifications',
     },
   },
   {
@@ -105,6 +119,7 @@ const SETS = [
       squareMinus: 'minus-square', play: 'play', stop: 'stop', arrowUpLong: 'arrow-up', arrowDownLong: 'arrow-down',
       bars: 'list', barsStaggered: 'list-dashes', sliders: 'sliders-horizontal', film: 'film-strip', grid: 'squares-four',
       magnifyingGlass: 'magnifying-glass',
+      bell: 'bell', bellSolid: glyph('@phosphor-icons/core/assets/fill/bell-fill.svg'),
     },
   },
   {
@@ -117,6 +132,7 @@ const SETS = [
       squareMinus: 'square-minus', play: 'player-play', stop: 'player-stop', arrowUpLong: 'arrow-up', arrowDownLong: 'arrow-down',
       bars: 'menu-2', barsStaggered: 'list', sliders: 'adjustments-horizontal', film: 'movie', grid: 'layout-grid',
       magnifyingGlass: 'search',
+      bell: 'bell', bellSolid: glyph('@tabler/icons/icons/filled/bell.svg'),
     },
   },
   {
@@ -129,6 +145,7 @@ const SETS = [
       plus: 'plus-lg', squarePlus: 'plus-square-fill', squareMinus: 'dash-square-fill', play: 'play-fill', stop: 'stop-fill',
       arrowUpLong: 'arrow-up', arrowDownLong: 'arrow-down', bars: 'list', barsStaggered: 'text-left', sliders: 'sliders', film: 'film',
       grid: 'grid-fill', magnifyingGlass: 'search',
+      bell: 'bell', bellSolid: 'bell-fill',
     },
   },
   {
@@ -141,18 +158,20 @@ const SETS = [
       squarePlus: 'plus-circle', squareMinus: 'minus-circle', play: 'play', stop: 'stop', arrowUpLong: 'arrow-long-up',
       arrowDownLong: 'arrow-long-down', bars: 'bars-3', barsStaggered: 'bars-3-bottom-left', sliders: 'adjustments-horizontal', film: 'film',
       grid: 'squares-2x2', magnifyingGlass: 'magnifying-glass',
+      bell: glyph('heroicons/24/outline/bell.svg', 'stroke', 1.5), bellSolid: 'bell',
     },
   },
   {
     id: 'ionicons', build: fileSet('ionicons/dist/svg', { defaultVb: '0 0 512 512' }), map: {
       image: 'image', eye: 'eye', expand: 'expand', comment: 'chatbubble', circleQuestion: 'help-circle',
-      refresh: 'refresh', wrench: 'build', bolt: 'flash', link: 'link', pencil: 'pencil', clipboard: 'clipboard',
+      refresh: 'reload', wrench: 'build', bolt: 'flash', link: 'link', pencil: 'pencil', clipboard: 'clipboard',
       clock: 'time', shuffle: 'shuffle', undo: 'arrow-undo', download: 'download', bookOpen: 'book', shrink: 'contract',
       heart: 'heart', caretRight: 'caret-forward', caretLeft: 'caret-back', caretDown: 'caret-down', scissors: 'cut',
       xmark: 'close', check: 'checkmark', arrowRightLong: 'arrow-forward', plus: 'add', squarePlus: 'add-circle',
       squareMinus: 'remove-circle', play: 'play', stop: 'stop', arrowUpLong: 'arrow-up', arrowDownLong: 'arrow-down',
       bars: 'menu', barsStaggered: 'list', sliders: 'options', film: 'film', grid: 'grid',
       magnifyingGlass: 'search',
+      bell: glyph('ionicons/dist/svg/notifications-outline.svg'), bellSolid: 'notifications',
     },
   },
 ];
@@ -169,7 +188,7 @@ for (const set of SETS) {
     try {
       const key = set.map[name];
       if (key == null) throw new Error('no mapping');
-      data[set.id][name] = set.build(key);
+      data[set.id][name] = typeof key === 'function' ? key() : set.build(key);
     } catch (e) {
       warnings.push(`${set.id}/${name} -> Font Awesome fallback (${e.message})`);
       data[set.id][name] = base[name];

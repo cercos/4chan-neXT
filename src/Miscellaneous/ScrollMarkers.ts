@@ -9,7 +9,7 @@ import type Thread from '../classes/Thread';
 
 type ScrollMarkerPosition = 'offset' | 'offset-single' | 'over' | 'over-columns';
 
-type MarkerType = 'you' | 'own' | 'ghost';
+type MarkerType = 'you' | 'own' | 'ghost' | 'hot';
 type MarkerItem = { post: Post; type: MarkerType; cls: string; topPct: number; heightStyle: string };
 
 const ScrollMarkers = {
@@ -216,7 +216,7 @@ const ScrollMarkers = {
 
     ScrollMarkers.container = $.el('div', { id: 'scroll-markers' });
     ScrollMarkers.container.hidden = true;
-    ScrollMarkers.applyPosition();
+    requestAnimationFrame(() => setTimeout(ScrollMarkers.applyPosition, 0));
 
     for (const key of [
       'Scrollbar Markers',
@@ -224,6 +224,7 @@ const ScrollMarkers = {
       'Scrollbar Mark Quotes You',
       'Scrollbar Mark Ghost Posts',
       'Scrollbar Mark Unread Line',
+      'Scrollbar Mark Hot Posts',
       'Scrollbar Marker Hover Preview',
       'Unread Line',
       'stylingSectionScrollbarMarkers',
@@ -306,12 +307,12 @@ const ScrollMarkers = {
   // TODO: native-catalog "your thread" markers could be derived from QuoteYou.db.
   collectMarkerItems(
     docHeight: number, onTrack: boolean,
-    showOwn: boolean, showYou: boolean, showGhost: boolean,
-  ): { items: MarkerItem[]; hasYou: boolean; hasOwn: boolean; hasGhost: boolean } {
+    showOwn: boolean, showYou: boolean, showGhost: boolean, showHot: boolean,
+  ): { items: MarkerItem[]; hasYou: boolean; hasOwn: boolean; hasGhost: boolean; hasHot: boolean } {
     const items: MarkerItem[] = [];
-    let hasYou = false, hasOwn = false, hasGhost = false;
-    if (g.VIEW === 'catalog' || (!showOwn && !showYou && !showGhost)) {
-      return { items, hasYou, hasOwn, hasGhost };
+    let hasYou = false, hasOwn = false, hasGhost = false, hasHot = false;
+    if (g.VIEW === 'catalog' || (!showOwn && !showYou && !showGhost && !showHot)) {
+      return { items, hasYou, hasOwn, hasGhost, hasHot };
     }
 
     const source = g.VIEW === 'index' ? g.posts : ScrollMarkers.thread?.posts;
@@ -326,7 +327,8 @@ const ScrollMarkers = {
       const isOwn = showOwn && root.classList.contains('yourPost');
       const isYou = showYou && root.classList.contains('quotesYou');
       const isGhost = showGhost && root.classList.contains('from-archive');
-      if (!isOwn && !isYou && !isGhost) return;
+      const isHot = showHot && root.classList.contains('hot-post');
+      if (!isOwn && !isYou && !isGhost && !isHot) return;
       if (root.offsetParent == null || !root.getClientRects().length) return;
 
       const rect = root.getBoundingClientRect();
@@ -338,9 +340,10 @@ const ScrollMarkers = {
       if (isYou) { items.push({ post, type: 'you', cls: 'scroll-marker-you', topPct, heightStyle }); hasYou = true; }
       if (isOwn) { items.push({ post, type: 'own', cls: 'scroll-marker-own', topPct, heightStyle }); hasOwn = true; }
       if (isGhost) { items.push({ post, type: 'ghost', cls: 'scroll-marker-ghost', topPct, heightStyle }); hasGhost = true; }
+      if (isHot) { items.push({ post, type: 'hot', cls: 'scroll-marker-hot', topPct, heightStyle }); hasHot = true; }
     });
 
-    return { items, hasYou, hasOwn, hasGhost };
+    return { items, hasYou, hasOwn, hasGhost, hasHot };
   },
 
   refresh() {
@@ -370,13 +373,14 @@ const ScrollMarkers = {
     const showOwn = Conf['Scrollbar Mark Own Posts'];
     const showYou = Conf['Scrollbar Mark Quotes You'];
     const showGhost = Conf['Scrollbar Mark Ghost Posts'];
+    const showHot = Conf['Mark Hot Posts'] && Conf['Scrollbar Mark Hot Posts'];
     const showUnread = Conf['Unread Line'] && Conf['Scrollbar Mark Unread Line'];
 
     // First pass: collect the marker descriptors (view-aware) and note which
     // types actually have any content. Absent types are left out so the
     // remaining types can split the gutter equally.
-    const { items, hasYou, hasOwn, hasGhost } =
-      ScrollMarkers.collectMarkerItems(docHeight, onTrack, showOwn, showYou, showGhost);
+    const { items, hasYou, hasOwn, hasGhost, hasHot } =
+      ScrollMarkers.collectMarkerItems(docHeight, onTrack, showOwn, showYou, showGhost, showHot);
 
     // Slot 0 = rightmost (nearest the scrollbar). Priority order:
     // you > own > ghost. Only present types consume a slot.
@@ -385,6 +389,7 @@ const ScrollMarkers = {
     if (hasYou) slot.you = nextSlot++;
     if (hasOwn) slot.own = nextSlot++;
     if (hasGhost) slot.ghost = nextSlot++;
+    if (hasHot) slot.hot = nextSlot++;
     const slotCount = nextSlot || 1;
     const slotWidthPct = 100 / slotCount;
 

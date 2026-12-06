@@ -103,6 +103,8 @@
   --xt-scroll-marker-ghost: initial;
   --xt-scroll-marker-ghost-opacity: initial;
   --xt-scroll-marker-gutter: initial;
+  --xt-scroll-marker-hot: initial;
+  --xt-scroll-marker-hot-opacity: initial;
   --xt-scroll-marker-own: initial;
   --xt-scroll-marker-own-opacity: initial;
   --xt-scroll-marker-track: initial;
@@ -595,6 +597,181 @@ audio.controls-added {
 .message a {
   text-decoration: underline;
 }
+/* News header bell */
+#shortcut-news[hidden] {
+  display: none !important;
+}
+#shortcut-news .xt-news-bell.xt-news-urgent,
+#shortcut-news .xt-news-bell.xt-news-urgent .icon {
+  color: hsl(0, 85%, 50%) !important;
+}
+#shortcut-news .xt-news-bell.xt-news-pulse .icon {
+  animation: xt-news-pulse .9s ease-in-out 3;
+  transform-origin: 50% 25%;
+}
+@keyframes xt-news-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.25); opacity: .55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #shortcut-news .xt-news-bell.xt-news-pulse .icon {
+    animation: none;
+  }
+}
+#fourchanx-settings .xt-news-count {
+  display: inline-block;
+  min-width: 1.4em;
+  margin-left: 4px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+  vertical-align: 1px;
+  color: #FFF;
+  background-color: hsl(200, 100%, 38%);
+}
+.section-container > section.section-news {
+  margin-bottom: 0;
+}
+.section-news {
+  --xt-news-line: var(--xt-border, rgba(128, 128, 128, .3));
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+:root.tomorrow .section-news {
+  --xt-news-line: rgba(128, 128, 128, .3);
+}
+.section-news .xt-news-empty {
+  margin: 8px 0;
+  opacity: .8;
+}
+.section-news .xt-news-list {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin: 16px 0 14px;
+}
+.section-news .xt-news-entry {
+  --xt-news-accent: var(--xt-header-link, var(--xt-dead-link, hsl(200, 90%, 45%)));
+  position: relative;
+  padding: 12px 12px 9px;
+  border: 1px solid var(--xt-news-line);
+  border-left: 3px solid transparent;
+  border-radius: 4px;
+}
+.section-news .xt-news-entry.unread {
+  border-left-color: var(--xt-news-accent);
+}
+.section-news .xt-news-entry.xt-news-urgent.unread {
+  background-color: color-mix(in srgb, var(--xt-news-accent) 8%, transparent);
+}
+.section-news .xt-news-entry.expired {
+  opacity: .5;
+}
+.section-news .xt-news-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.section-news .xt-news-tag {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--xt-news-line);
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.4;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  opacity: .7;
+}
+.section-news .xt-news-entry.unread .xt-news-tag {
+  opacity: 1;
+}
+.section-news .xt-news-entry.xt-news-urgent .xt-news-tag {
+  border-color: var(--xt-news-accent);
+  color: var(--xt-background, Canvas);
+  background-color: var(--xt-news-accent);
+  opacity: 1;
+}
+.section-news .xt-news-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.section-news .xt-news-entry.unread .xt-news-title::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  vertical-align: middle;
+  border-radius: 50%;
+  background-color: var(--xt-news-accent);
+}
+.section-news .xt-news-date {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  transform: translateY(-50%);
+  padding: 1px 8px;
+  border: 1px solid var(--xt-news-line);
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  background-color: var(--xt-dialog-bg, var(--xt-background, var(--background, Canvas)));
+  cursor: default;
+}
+.section-news .xt-news-entry.unread .xt-news-date {
+  border-color: var(--xt-news-accent);
+}
+.section-news .xt-news-body {
+  margin-top: 5px;
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  opacity: .9;
+}
+.section-news .xt-news-link {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.section-news .xt-news-checknow {
+  position: sticky;
+  bottom: -8px;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  box-sizing: border-box;
+  margin: 0 -10px -8px;
+  padding: 0 10px;
+  border-top: 1px solid var(--xt-news-line);
+  background-color: var(--xt-dialog-bg, var(--xt-background, var(--background, Canvas)));
+}
+.section-news .xt-news-checknow > button {
+  flex: none;
+}
+.section-news .xt-news-checknote {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  opacity: .7;
+}
 :root.tainted .report-error {
   display: none;
 }
@@ -618,6 +795,9 @@ html.xt-settings-open {
   left: 0;
   height: 100%;
   width: 100%;
+}
+#xt-settings-overlay.xt-settings-closing {
+  pointer-events: none;
 }
 #fourchanx-settings {
   box-sizing: border-box;
@@ -1353,6 +1533,10 @@ html.highlight-next-global #menu .entry[data-next-status="changed"] {
   white-space: nowrap;
   margin-left: auto;
 }
+.credits > a.tab-selected {
+  padding: 0 4px;
+  border-radius: 3px;
+}
 .imp-exp-result {
   font-size: 11px;
   margin: 0;
@@ -1590,12 +1774,6 @@ div[data-checked="false"] > .suboption-list {
   display: inline;
   opacity: .72;
 }
-#xt-settings-overlay .settings-captcha-box .description {
-  display: block;
-  margin: 0 0 5px 1.55em;
-  font-size: .9em;
-  opacity: .6;
-}
 #xt-settings-overlay div[data-name="Stacked TCaptcha Style"] {
   margin-bottom: 14px;
 }
@@ -1789,6 +1967,10 @@ div[data-checked="false"] > .suboption-list {
 #fourchanx-settings.settings-touch-descriptions.settings-description-tooltips:not(.settings-searching) [data-setting-description] label,
 #fourchanx-settings.settings-touch-descriptions.settings-description-tooltips:not(.settings-searching) [data-setting-description] .setting-title {
   cursor: pointer;
+  /* Long-press opens the description, so it must not start a text selection or the link menu. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 .settings-mobile-description {
   display: none;
@@ -5110,6 +5292,18 @@ textarea.copy-text-element {
   overflow-x: hidden;
   overflow-y: auto;
 }
+#watcher-stats {
+  padding: 2px 4px;
+  font-size: 11px;
+  opacity: 0.7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-top: 1px solid var(--xt-border, rgba(128, 128, 128, .3));
+}
+#thread-watcher > #watcher-stats:not([hidden]) ~ .watcher-scroll-more {
+  bottom: 22px;
+}
 /* Chromium/WebKit: full control — slim, rounded, no stepper arrows. */
 #watched-threads::-webkit-scrollbar {
   width: 4px;
@@ -5268,11 +5462,13 @@ textarea.copy-text-element {
   gap: 4px;
   cursor: move;
 }
-#watched-threads > div.drag {
+#watched-threads > div.drag-ghost {
   opacity: .6;
 }
-#watched-threads > div.over {
-  outline: 1px dashed currentColor;
+#watched-threads > div.drag {
+  background-color: color-mix(in srgb, var(--xt-header-link, currentColor) 22%, transparent);
+  box-shadow: inset 0 0 0 1px var(--xt-header-link, currentColor);
+  border-radius: 3px;
 }
 #watched-threads .watcher-link {
   max-width: var(--watcher-max-width);
@@ -7498,6 +7694,10 @@ div.post {
 .scroll-marker-ghost {
   background: var(--xt-scroll-marker-ghost, #888888);
   opacity: var(--xt-scroll-marker-ghost-opacity, 1);
+}
+.scroll-marker-hot {
+  background: var(--xt-scroll-marker-hot, #ff8c1a);
+  opacity: var(--xt-scroll-marker-hot-opacity, 1);
 }
 /* Transparent track (the theme otherwise tints it blue behind the markers) +
    the same thumb color used by over-scrollbar marker modes. */
@@ -10389,4 +10589,15 @@ div.post {
 :root.xt-mobile.catalog-mode #navlinks,
 :root.xt-mobile.xt-qr-open #navlinks {
   display: none;
+}
+
+.hot-post > .post > .postInfo > .container::before,
+.hot-post > .post > .container::before {
+  content: "🔥";
+  margin-right: 2px;
+  font-size: .9em;
+}
+#xt-settings-overlay .hot-post-threshold input {
+  width: 4em;
+  margin-left: 6px;
 }

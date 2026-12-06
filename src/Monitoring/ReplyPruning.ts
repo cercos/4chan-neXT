@@ -73,13 +73,6 @@ var ReplyPruning = {
     return ReplyPruning.active = this.checked;
   },
 
-  showIfHidden(id: string) {
-    if (ReplyPruning.container && $(`#${id}`, ReplyPruning.container)) {
-      ReplyPruning.inputs.enabled.checked = false;
-      return $.event('change', null, ReplyPruning.inputs.enabled);
-    }
-  },
-
   node(this: any) {
     let middle;
     ReplyPruning.thread = this;

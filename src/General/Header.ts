@@ -649,7 +649,7 @@ var Header = {
     if (!root.offsetParent) { return; } // hidden or fixed
     if (down) {
       x = Header.getBottomOf(root);
-      if (Conf['Fixed Header'] && Conf['Header auto-hide on scroll'] && Conf['Bottom header']) {
+      if (Conf['Fixed Header'] && Conf['Header auto-hide on scroll'] && Conf['Bottom Header']) {
         ({height} = Header.bar.getBoundingClientRect());
         if (x <= 0) {
           if (!Header.isHidden()) { x += height; }
@@ -660,7 +660,7 @@ var Header = {
       if (!needed || (x < 0)) { return window.scrollBy(0, -x); }
     } else {
       x = Header.getTopOf(root);
-      if (Conf['Fixed Header'] && Conf['Header auto-hide on scroll'] && !Conf['Bottom header']) {
+      if (Conf['Fixed Header'] && Conf['Header auto-hide on scroll'] && !Conf['Bottom Header']) {
         ({height} = Header.bar.getBoundingClientRect());
         if (x >= 0) {
           if (!Header.isHidden()) { x += height; }
@@ -703,7 +703,7 @@ var Header = {
 
   isHidden() {
     const {top} = Header.bar.getBoundingClientRect();
-    if (Conf['Bottom header']) {
+    if (Conf['Bottom Header']) {
       return top === doc.clientHeight;
     } else {
       return top < 0;
@@ -751,10 +751,6 @@ var Header = {
     :
       Header.shortcuts;
     return Header.insertShortcut(shortcut, container);
-  },
-
-  rmShortcut(el: HTMLElement) {
-    return $.rm(el.parentElement);
   },
 
   menuToggle(this: HTMLElement, e: MouseEvent) {

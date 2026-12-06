@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         4chan-neXT
-// @version      1.2.7.7
+// @version      1.2.7.8
 // @minGMVer     1.14
 // @minFFVer     78
 // @namespace    4chan-neXT
@@ -97,6 +97,7 @@
 // @connect      www.youtube.com
 // @connect      captcha-upload.4chan-next.workers.dev
 // @connect      solve.4chan-next.com
+// @connect      news.4chan-next.com
 // @connect      *
 // @grant        GM_getValue
 // @grant        GM_setValue

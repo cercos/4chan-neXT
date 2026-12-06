@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fnv1a32, inputSize, promptImageB64, rgbaToChw, softmax, stripTags, tokenize } from './CaptchaBrowserSolverLogic';
+import { MODEL_CHECK_MS, fnv1a32, inputSize, modelCheckDue, modelUpdatedText, parseModelInfo, promptFamily, promptImageB64, rgbaToChw, softmax, stripTags, tokenize, unknownFamilies } from './CaptchaBrowserSolverLogic';
 
 describe('tokenizer (must match tools/captcha-model data.py)', () => {
   it('hashes like the Python fnv1a32', () => {
@@ -46,5 +46,68 @@ describe('softmax / rgbaToChw', () => {
     expect(out[0]).toBeCloseTo((1 - 0.485) / 0.229);
     expect(out[1]).toBeCloseTo((0 - 0.485) / 0.229);
     expect(out[2]).toBeCloseTo((1 - 0.456) / 0.224);
+  });
+});
+
+describe('prompt reading v2 and task families', () => {
+  const star = (n: number, k: number) => `Use the scroll bar below to find the image that has exactly ${n} stars with ${k} spikes, then click Next.`;
+
+  it('keeps version 1 at 16 slots and version 2 at 48 with word pairs', () => {
+    expect(tokenize(star(4, 5))).toHaveLength(16);
+    expect(tokenize(star(4, 5), 2)).toHaveLength(48);
+    expect([...tokenize(star(4, 5))].sort()).toEqual([...tokenize(star(5, 4))].sort());
+    expect([...tokenize(star(4, 5), 2)].sort()).not.toEqual([...tokenize(star(5, 4), 2)].sort());
+    expect(tokenize(star(4, 5), 2)).toContain((fnv1a32('5 spikes') % 1024) + 1);
+  });
+
+  it('tokenizes version 2 exactly like the Python trainer', () => {
+    expect(tokenize(star(4, 5), 2)).toEqual([245, 541, 557, 283, 243, 37, 347, 541, 507, 813, 996, 116, 612, 39, 618, 209, 147, 375, 112, 489, 48, 478, 386, 100, 268, 96, 470, 418, 616, 197, 744, 296, 507, 799, 379, 96, 682, 803, 769, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  });
+
+  it('spots new families and trusts a model list when given', () => {
+    const odd = 'Use the scroll bar below to find the image that is not like the others, then click Next.';
+    expect(unknownFamilies([odd])).toEqual([]);
+    expect(unknownFamilies([star(2, 5)])).toEqual([promptFamily(star(2, 5))]);
+    expect(promptFamily(star(2, 5))).toBe(promptFamily(star(3, 4)));
+    expect(unknownFamilies([star(2, 5)], [promptFamily(star(1, 4))])).toEqual([]);
+  });
+
+  it('reads the families list from model info', () => {
+    expect(parseModelInfo({ version: 1.3, format: 2, families: ['a # b', 5, ''] })?.families).toEqual(['a # b']);
+    expect(parseModelInfo({ version: 1.3, format: 1 })?.families).toBeUndefined();
+  });
+});
+
+describe('modelCheckDue', () => {
+  const now = 1_800_000_000_000;
+  it('checks when never checked or a day has passed', () => {
+    expect(modelCheckDue(null, now)).toBe(true);
+    expect(modelCheckDue('junk', now)).toBe(true);
+    expect(modelCheckDue(String(now - MODEL_CHECK_MS), now)).toBe(true);
+  });
+  it('waits within the day', () => {
+    expect(modelCheckDue(String(now - MODEL_CHECK_MS + 60000), now)).toBe(false);
+  });
+  it('checks again if the saved time is in the future', () => {
+    expect(modelCheckDue(String(now + 60000), now)).toBe(true);
+  });
+});
+
+describe('modelUpdatedText', () => {
+  it('names the model, or its number when it has no name', () => {
+    expect(modelUpdatedText({ version: 7, format: 2, runName: 'Swift #48' })).toBe('Browser solver model updated to Swift #48.');
+    expect(modelUpdatedText({ version: 7, format: 2 })).toBe('Browser solver model updated to v7.');
+  });
+
+  it('adds the tested accuracy when the model has one', () => {
+    expect(modelUpdatedText({ version: 7, format: 2, runName: 'Swift', accuracy: 99.9 })).toBe('Browser solver model updated to Swift, 99.9% accurate in testing.');
+  });
+});
+
+describe('parseModelInfo accuracy', () => {
+  it('keeps a sane accuracy and drops anything else', () => {
+    expect(parseModelInfo({ version: 1, format: 2, accuracy: 97.5 })?.accuracy).toBe(97.5);
+    expect(parseModelInfo({ version: 1, format: 2, accuracy: 140 })?.accuracy).toBeUndefined();
+    expect(parseModelInfo({ version: 1, format: 2, accuracy: '99' })?.accuracy).toBeUndefined();
   });
 });

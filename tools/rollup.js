@@ -67,6 +67,17 @@ const localCaptchaModel = (url, adminUrl) => ({
   },
 });
 
+const NEWS_FEED_MARKER = "export const NEWS_FEED_URL = 'https://news.4chan-next.com/feed.json';";
+const NEWS_TEST_FEED_URL = 'https://news.4chan-next.com/feed-test.json';
+const localNewsFeed = (url) => ({
+  name: 'local-news-feed',
+  transform(code, id) {
+    if (!id.endsWith('News.ts')) return null;
+    if (!code.includes(NEWS_FEED_MARKER)) this.error('NEWS_FEED_URL marker not found in News.ts');
+    return { code: code.replace(NEWS_FEED_MARKER, `export const NEWS_FEED_URL = ${JSON.stringify(url)};`), map: null };
+  },
+});
+
 const onwarn = (warning, warn) => {
   // The legacy feature registry has tolerated singleton cycles; keep testbuild output focused on actionable warnings.
   if (warning.code === 'CIRCULAR_DEPENDENCY') return;
@@ -129,6 +140,8 @@ const tsPlugin = typescript({
       channel && ['localhost', '127.0.0.1'].includes(new URL(channelBaseUrl).hostname)
         ? localCaptchaModel(new URL('/assets/captcha-model/', channelBaseUrl).href,
             `${new URL(channelBaseUrl).protocol}//${new URL(channelBaseUrl).hostname}:8790`) : undefined,
+      channel && ['localhost', '127.0.0.1'].includes(new URL(channelBaseUrl).hostname)
+        ? localNewsFeed(NEWS_TEST_FEED_URL) : undefined,
       tsPlugin,
       alias({
         entries: [

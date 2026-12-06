@@ -34,9 +34,9 @@ export default function EmbedFxTwitter(a: HTMLAnchorElement): HTMLElement {
           case 'video':
           case 'gif':
             return <div class="fxt-media">
-              <video controls width={media.width} height={media.height} poster={media.thumbnail_url} preload="meta">
-                <source src={media.url} type={media.format} />
-              </video>
+              <iframe class="fxt-video-frame" src={media.url} width={media.width} height={media.height}
+                referrerpolicy="no-referrer" allow="autoplay; fullscreen" allowfullscreen="true" />
+
             </div>;
           default:
             console.warn(`FxTwitter media type ${media.type} not recognized`);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advanceSure, parseAnswer, parseServerConfidence, parseTaskConfidence } from './CaptchaSolverLogic';
+import { advanceSure, parseAnswer, parseServerConfidence, parseSolverNotice, parseTaskConfidence, solverNoticeText } from './CaptchaSolverLogic';
 
 const task = (n: number) => ({ items: Array(n).fill('x') });
 
@@ -58,5 +58,37 @@ describe('advanceSure', () => {
 
   it('gives up if the answer so far does not line up with the step', () => {
     expect(advanceSure(picks, 2, '2')).toBeNull();
+  });
+});
+
+describe('parseSolverNotice', () => {
+  it('decodes the message, kind and end time', () => {
+    expect(parseSolverNotice('Slow%20down%0Anow', 'timeout', '1800000000')).toEqual({ kind: 'timeout', message: 'Slow down now', until: 1800000000000 });
+  });
+
+  it('ignores missing, unknown or empty notices', () => {
+    expect(parseSolverNotice(null, 'warn', null)).toBeNull();
+    expect(parseSolverNotice('hi', 'nuke', null)).toBeNull();
+    expect(parseSolverNotice('%20', 'warn', null)).toBeNull();
+  });
+
+  it('keeps a badly encoded message as plain text and caps its length', () => {
+    expect(parseSolverNotice('100%', 'ban', '')?.message).toBe('100%');
+    expect(parseSolverNotice('a'.repeat(500), 'warn', null)?.message.length).toBe(300);
+  });
+});
+
+describe('solverNoticeText', () => {
+  it('adds the end time and a retry hint for rate limits', () => {
+    const now = Date.UTC(2026, 0, 1, 12, 0);
+    expect(solverNoticeText({ kind: 'ban', message: 'Gone', until: null }, now)).toBe('Cloud solver: Gone');
+    expect(solverNoticeText({ kind: 'timeout', message: 'Paused', until: now + 3600_000 }, now)).toMatch(/^Cloud solver: Paused \(until .+\)$/);
+    expect(solverNoticeText({ kind: 'limit', message: 'Easy', until: null }, now)).toBe('Cloud solver: Easy Try again in a minute.');
+  });
+});
+
+describe('learning notice', () => {
+  it('accepts the learning kind from the Cloud solver', () => {
+    expect(parseSolverNotice('This%20captcha%20type%20is%20new', 'learning', null)).toEqual({ kind: 'learning', message: 'This captcha type is new', until: null });
   });
 });

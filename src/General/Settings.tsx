@@ -10,7 +10,7 @@ import Redirect from '../Archive/Redirect';
 import Config, { styleVariantKeys } from '../config/Config';
 import CaptchaTrainingLog from '../Posting/CaptchaTrainingLog';
 import { extraSolver } from '../Posting/CaptchaExtraSolver';
-import { ENGINE_SIZE_MB, ORT_JS_URL, ORT_VERSION, ORT_WASM_URL, downloadEngine, downloadModel, engineDownloaded, installedModel, latestModel, modelCompatible, modelLabel, modelUpdateAvailable, removeEngine, removeModel, type ModelInfo } from '../Posting/CaptchaBrowserSolver';
+import { ENGINE_SIZE_MB, ORT_JS_URL, ORT_VERSION, ORT_WASM_URL, downloadEngine, downloadModel, engineDownloaded, installedModel, latestModel, modelCompatible, modelName, modelUpdateAvailable, removeEngine, removeModel, type ModelInfo } from '../Posting/CaptchaBrowserSolver';
 import ImageHost from '../Images/ImageHost';
 import { noWebmTitleMetadataSites } from '../Images/Metadata';
 import CustomCSS from '../Miscellaneous/CustomCSS';
@@ -40,6 +40,7 @@ import Index from './Index';
 import BoardConfig from './BoardConfig';
 import nextSettingsDiff from '../config/nextSettingsDiff.json';
 import { normalizeCaptchaStyle } from '../Posting/CaptchaStyles';
+import News from '../Miscellaneous/News';
 
 export type StyleVariant = 'sfw' | 'nsfw';
 
@@ -203,6 +204,7 @@ var Settings: any = {
     add('Posting',         this.posting);
     add('Filters',         this.filter);
     add('Keybinds',        this.keybinds);
+    add('News',            News.settingsSection);
     add('Advanced',        this.advanced);
     add('All Settings',    this.allSettings);
 
@@ -402,6 +404,7 @@ var Settings: any = {
     let dialog, sectionToOpen;
     if (Settings.dialog) { return; }
     $.event('CloseMenu');
+    for (const closing of $$('#xt-settings-overlay.xt-settings-closing')) { $.rm(closing); }
 
     Settings.dialog = (dialog = $.el('div',
       { id: 'xt-settings-overlay' }
@@ -468,7 +471,13 @@ var Settings: any = {
         Settings.openSection.call(section);
         Settings.closeCollapsedNav();
       });
-      links.push(link);
+      if (section.title === 'News') {
+        link.hidden = !Conf['neXT News'];
+        News.decorateTab(link);
+        $.prepend($('.credits', dialog), link);
+      } else {
+        links.push(link);
+      }
       if (!defaultLink && section.title === 'General') defaultLink = link;
       if (
         section.title === openSection
@@ -507,6 +516,7 @@ var Settings: any = {
       if (d.activeElement?.tagName === 'INPUT' || d.activeElement?.tagName === 'TEXTAREA') return;
       Settings.close();
     });
+    $.on(settingsWindow, 'contextmenu', e => { Settings.onDescriptionLabelTap(e, true); });
     $.on(settingsWindow, 'click', e => {
       if (Settings.onDescriptionLabelTap(e)) return;
       Settings.closeMobileDescription();
@@ -527,6 +537,18 @@ var Settings: any = {
     Settings.loadLayoutPrefs();
 
     $.event('OpenSettings', null, dialog);
+  },
+
+  removeAfterExit(dialog: HTMLElement) {
+    dialog.classList.add('xt-settings-closing');
+    const finite = typeof dialog.getAnimations === 'function'
+      ? dialog.getAnimations({ subtree: true }).filter(a => a.effect?.getComputedTiming().endTime !== Infinity)
+      : [];
+    if (!finite.length) { $.rm(dialog); return; }
+    let removed = false;
+    const remove = () => { if (!removed) { removed = true; $.rm(dialog); } };
+    Promise.allSettled(finite.map(a => a.finished)).then(remove);
+    setTimeout(remove, 1000);
   },
 
   close() {
@@ -556,7 +578,7 @@ var Settings: any = {
       $.off(window, 'resize', Settings.settingsNavResizeFallback);
       Settings.settingsNavResizeFallback = null;
     }
-    $.rm(Settings.dialog);
+    Settings.removeAfterExit(Settings.dialog);
     d.documentElement.classList.remove('xt-settings-open');
     // The overlay (and every detached panel inside it) is gone now; drop the
     // registry so the next open starts with no stale detach controllers.
@@ -1502,7 +1524,7 @@ var Settings: any = {
 
   allSettings(section: HTMLElement) {
     for (const sectionInfo of Settings.sections) {
-      if (sectionInfo.title === 'All Settings') continue;
+      if (sectionInfo.title === 'All Settings' || sectionInfo.title === 'News') continue;
       const block = $.el('div', {
         className: `settings-section-block section-${sectionInfo.hyphenatedTitle}`,
       });
@@ -1642,7 +1664,10 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
     }
   },
 
-  onDescriptionLabelTap(e: Event) {
+  // Touch screens with the side menu collapsed (phones in portrait): a tap on a setting does what it does
+  // anywhere else (toggle, pick); a long-press on it opens its description. Labels with no control of
+  // their own (a bare .setting-title) open the description on a plain tap too.
+  onDescriptionLabelTap(e: Event, longPress = false) {
     const settingsWindow = Settings.dialog && $('#fourchanx-settings', Settings.dialog) as HTMLDivElement | null;
     const target = e.target as Element | null;
     if (!settingsWindow
@@ -1652,7 +1677,8 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       || settingsWindow.classList.contains('settings-searching')) {
       return false;
     }
-    if (target.closest('input, select, textarea, button, a, .settings-mobile-description')) return false;
+    if (target.closest('select, textarea, button, a, .settings-mobile-description')) return false;
+    if (!longPress && (target.closest('input') || target.closest('label')?.querySelector('input'))) return false;
     const row = target.closest('[data-setting-description]') as HTMLElement | null;
     if (!row || !row.dataset.settingDescription) return false;
     const trigger = target.closest('.setting-title, label');
@@ -1734,6 +1760,27 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       $.on(input, 'change', function(this: HTMLInputElement) { (this.parentNode!.parentNode as HTMLElement).dataset.checked = this.checked as any; });
       if (key === 'Settings Descriptions as Tooltips') {
         $.on(input, 'change', () => Settings.onDescriptionTooltipSettingChange(input));
+      }
+      if (key === 'Mark Hot Posts') {
+        const span = $.el('span', { className: 'hot-post-threshold', innerHTML: '<input type="number" name="Hot Post Threshold" min="2" max="999" step="1" class="field" title="Replies needed">' });
+        const num = $('input', span) as HTMLInputElement;
+        num.value = String(Conf['Hot Post Threshold']);
+        $.on(num, 'change', function(this: HTMLInputElement) {
+          const n = Math.max(2, Math.round(+this.value) || 5);
+          this.value = String(n);
+          Conf['Hot Post Threshold'] = n;
+          $.set('Hot Post Threshold', n);
+        });
+        $.after($('label', div)!, span);
+      }
+      if (key === 'neXT News' || key === 'Show News Icon') {
+        $.on(input, 'change', () => {
+          if (key === 'neXT News') {
+            const tab = $('#fourchanx-settings .tab-news') as HTMLElement | null;
+            if (tab) tab.hidden = !input.checked;
+          }
+          News.refreshUi();
+        });
       }
       if (key === 'Comment Preview') {
         $.on(input, 'change', () => $.event('QRCommentPreviewChanged'));
@@ -2068,6 +2115,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
             ['UI', ['Announcement Hiding', 'Follow Cursor', 'Catalog Links']],
             ['Settings UI', ['Settings Descriptions as Tooltips']],
             ['Notifications', ['Desktop Notifications', 'Posting Success Notifications']],
+            ['News', ['neXT News', 'Show News Icon']],
             ['Keyboard and Navigation', ['Keybinds', 'Comment Expansion', 'Thread Expansion', 'Index Navigation', 'Reply Navigation', 'Unique ID and Capcode Navigation', 'Normalize URL', 'Disable Autoplaying Sounds']]
           ]
         },
@@ -2100,7 +2148,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       {
         name: 'Icon Set',
         label: 'Icon style',
-        description: 'Which icon set the script uses for its buttons and UI. Reload the page to apply.',
+        description: 'Which icon set the script uses for its buttons and UI.',
         options: ICON_SETS.map(({ id, name }) => [id, name] as [string, string])
       }
     ]);
@@ -2108,9 +2156,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
     if (iconSetSelect) {
       $.on(iconSetSelect, 'change', function(this: HTMLSelectElement) {
         Icon.setIconSet(this.value);
-        if (confirm('Icon set changed. Reload the page to apply it everywhere?')) {
-          window.location.reload();
-        }
+        Icon.refreshAll();
       });
     }
 
@@ -2200,6 +2246,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       'Scrollbar Mark Quotes You',
       'Scrollbar Mark Ghost Posts',
       'Scrollbar Mark Unread Line',
+      'Scrollbar Mark Hot Posts',
       'Scrollbar Marker Position',
       'Scrollbar Marker Hover Preview',
       'Highlight Posts Quoting You',
@@ -2552,6 +2599,46 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       $.add(section, fs);
     }
 
+    const allowSoundRow = $('div[data-name="Allow Sound"]', section) as HTMLElement | null;
+    if (allowSoundRow) {
+      const key = 'Pause Videos Off-Screen';
+      const options = [
+        ['all', 'All videos', 'every expanded video pauses when scrolled out of view'],
+        ['muted', 'Muted only', 'videos playing sound keep going; muted or silent ones pause'],
+        ['never', 'Never', 'videos keep playing when scrolled away'],
+      ] as const;
+      const row = $.el('div') as HTMLDivElement;
+      row.dataset.name = key;
+      row.dataset.settingTitle = key;
+      Settings.registerSettingDescription(row, 'What expanded videos do when you scroll them out of view.');
+      const group = $.el('span', { className: 'captcha-solver-choice' });
+      const list = $.el('div', { className: 'description captcha-style-list' });
+      const radios: HTMLInputElement[] = [];
+      const mark = (v: string) => { for (const it of list.children) { (it as HTMLElement).classList.toggle('on', (it as HTMLElement).dataset.value === v); } };
+      for (const [value, name, text] of options) {
+        const radio = $.el('input', { type: 'radio', name: key, value }) as HTMLInputElement;
+        $.on(radio, 'change', $.cb.value);
+        $.on(radio, 'change', () => mark(radio.value));
+        radios.push(radio);
+        const lbl = $.el('label');
+        $.add(lbl, [radio, $.el('span', { textContent: name })]);
+        $.add(group, lbl);
+        const item = $.el('div', { className: 'captcha-style-item' });
+        item.dataset.value = value;
+        $.add(item, [$.el('b', { textContent: name }), $.el('span', { textContent: text })]);
+        $.add(list, item);
+      }
+      const line = $.el('span', { className: 'captcha-choice-line' });
+      $.add(line, [$.el('span', { className: 'setting-title', textContent: `${key}: ` }), group]);
+      $.add(row, [line, list]);
+      $.after(allowSoundRow, row);
+      $.get({ [key]: Conf[key] }, (items: Record<string, any>) => {
+        const v = options.some(([o]) => o === items[key]) ? items[key] : 'muted';
+        for (const r of radios) { r.checked = r.value === v; }
+        mark(v);
+      });
+    }
+
     // WEBM title metadata is stripped by some sites (e.g. 4chan), so the feature
     // can only ever report "no title" there. Grey out its toggle and explain why
     // instead of leaving a dead option the user can enable to no effect.
@@ -2601,6 +2688,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
         'Post on Captcha Completion',
         'Force Noscript Captcha',
         'Enhanced Captcha',
+        'Auto-update Browser Model',
         'Send Captchas for Training',
         'Pass Link',
       ];
@@ -2754,19 +2842,19 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
         modelButton.disabled = modelBusy;
         modelButton.hidden = modelBusy;
         if (modelBusy) {
-          modelText.textContent = `Downloading model${sizeText(latest)}\u2026`;
+          modelText.textContent = `Downloading ${latest ? `the ${modelName(latest)} ` : ''}model${sizeText(latest)}\u2026`;
         } else if (error) {
           modelText.textContent = `Model: ${error}`;
           modelButton.textContent = 'Retry';
         } else if (newer) {
           modelText.textContent = inst
-            ? `Model update available: v${modelLabel(latest!)}${sizeText(latest)}. You have v${modelLabel(inst)}.`
-            : `The browser solver needs its model${sizeText(latest)}, downloaded separately from the engine.`;
+            ? `New model available: ${modelName(latest!)}${sizeText(latest)}. You have ${modelName(inst)}.`
+            : `The browser solver needs its model, ${modelName(latest!)}${sizeText(latest)}, downloaded separately from the engine.`;
           modelButton.textContent = inst ? 'Update model' : 'Download model';
         } else if (inst) {
           modelText.textContent = latest && !canGet && latest.version > inst.version
-            ? `Model v${modelLabel(inst)} installed. A newer model needs a 4chan-neXT update.`
-            : `Model v${modelLabel(inst)} installed and up to date.`;
+            ? `Model ${modelName(inst)} installed. A newer model needs a 4chan-neXT update.`
+            : `Model ${modelName(latest && latest.version === inst.version ? latest : inst)} installed and up to date.`;
           modelButton.textContent = 'Remove';
         } else {
           modelText.textContent = latest ? 'The latest model needs a 4chan-neXT update.' : 'Checking for the model\u2026';
@@ -2810,6 +2898,8 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       const showEngine = (show: boolean) => {
         engineBox.hidden = !show;
         modelBox.hidden = !show;
+        const autoRow = $('div[data-name="Auto-update Browser Model"]', section) as HTMLDivElement | null;
+        if (autoRow) { autoRow.hidden = !show; }
         if (show && engineState !== 'busy') {
           engineDownloaded().then(ok => { if (engineState !== 'busy') { renderEngine(ok ? 'ready' : 'missing'); } });
         }
@@ -2833,7 +2923,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       if (extraSolver) { solverChoices.push([extraSolver.id, extraSolver.label]); }
       const solverInfo = optionList([
         ['off', 'Off', 'you pick every answer yourself'],
-        ['cloud', 'Cloud', 'our smartest model, runs on our server, nothing to install'],
+        ['cloud', 'Cloud', 'our smartest model, Merlin, runs on our server, nothing to install'],
         ['browser', 'Browser', 'solved on your device: faster, no limits, needs the engine below'],
         ...(extraSolver ? [[extraSolver.id, extraSolver.label, 'extra solver for testing']] as [string, string, string][] : []),
       ]);
@@ -2858,6 +2948,11 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
         modelBox,
       ]);
       $.after(stackedRow, solverRow);
+      const autoModelRow = $('div[data-name="Auto-update Browser Model"]', section) as HTMLDivElement | null;
+      if (autoModelRow) {
+        autoModelRow.hidden = modelBox.hidden;
+        $.add(solverRow, autoModelRow);
+      }
       if (!stackedSub.children.length) { stackedSub.remove(); }
       const trainingRow = $('div[data-name="Send Captchas for Training"]', section) as HTMLDivElement | null;
       const trainingToggle = $('input[name="Send Captchas for Training"]', section) as HTMLInputElement | null;
@@ -2897,10 +2992,6 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       const captchaBox = stackedRow.closest('details');
       if (captchaBox) {
         captchaBox.classList.add('settings-captcha-box');
-        for (const d of $$('.description', captchaBox)) {
-          const first = d.firstChild;
-          if (first?.nodeType === Node.TEXT_NODE) { first.textContent = ''; }
-        }
       }
       $.get({ 'Captcha Solver': Conf['Captcha Solver'] }, (items: Record<string, any>) => {
         const v = solverChoices.some(([c]) => c === items['Captcha Solver']) ? items['Captcha Solver'] : 'off';
@@ -3223,6 +3314,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       { type: 'you', onKey: 'Scrollbar Mark Quotes You', colorKey: 'Scroll Marker You Color', opacityKey: 'Scroll Marker You Opacity', matchKey: 'Scroll Marker You Match Highlight', highlightKey: 'Highlight You Color' },
       { type: 'ghost', onKey: 'Scrollbar Mark Ghost Posts', colorKey: 'Scroll Marker Ghost Color', opacityKey: 'Scroll Marker Ghost Opacity', matchKey: 'Scroll Marker Ghost Match Highlight', highlightKey: 'Highlight Ghost Color' },
       { type: 'unread', onKey: 'Scrollbar Mark Unread Line', colorKey: 'Scroll Marker Unread Color', opacityKey: 'Scroll Marker Unread Opacity', matchKey: null, highlightKey: null },
+      { type: 'hot', onKey: 'Scrollbar Mark Hot Posts', colorKey: 'Scroll Marker Hot Color', opacityKey: 'Scroll Marker Hot Opacity', matchKey: null, highlightKey: null },
     ] as const;
     // Changing any of these re-runs syncMarkerColorControls (master, per-row
     // enable, and match toggles all change which marker controls are live).
@@ -3368,6 +3460,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       'Scroll Marker You Color',
       'Scroll Marker Ghost Color',
       'Scroll Marker Unread Color',
+      'Scroll Marker Hot Color',
     ]);
     const markerRefreshKeys = new Set([
       'Scrollbar Markers',
@@ -3375,6 +3468,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       'Scrollbar Mark Quotes You',
       'Scrollbar Mark Ghost Posts',
       'Scrollbar Mark Unread Line',
+      'Scrollbar Mark Hot Posts',
       'Scroll Marker Own Match Highlight',
       'Scroll Marker You Match Highlight',
       'Scroll Marker Ghost Match Highlight',
@@ -6650,6 +6744,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
     '--xt-scroll-marker-own', '--xt-scroll-marker-you', '--xt-scroll-marker-ghost', '--xt-scroll-marker-unread',
     '--xt-scroll-marker-own-opacity', '--xt-scroll-marker-you-opacity',
     '--xt-scroll-marker-ghost-opacity', '--xt-scroll-marker-unread-opacity',
+    '--xt-scroll-marker-hot', '--xt-scroll-marker-hot-opacity',
     '--xt-text-color', '--xt-link-text-color', '--xt-quote-text-color', '--xt-dead-link-text-color',
     '--xt-highlight-own-text', '--xt-highlight-own-link', '--xt-highlight-own-quote', '--xt-highlight-own-dead-link',
     '--xt-highlight-you-text', '--xt-highlight-you-link', '--xt-highlight-you-quote', '--xt-highlight-you-dead-link',
@@ -6812,6 +6907,8 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
     markerVar('--xt-scroll-marker-you-opacity', cv('Scroll Marker You Opacity'));
     markerVar('--xt-scroll-marker-ghost-opacity', cv('Scroll Marker Ghost Opacity'));
     markerVar('--xt-scroll-marker-unread-opacity', cv('Scroll Marker Unread Opacity'));
+    markerVar('--xt-scroll-marker-hot', cv('Scroll Marker Hot Color'));
+    markerVar('--xt-scroll-marker-hot-opacity', cv('Scroll Marker Hot Opacity'));
 
     const baseBackground = Settings.getTextBaseBackground();
     const postBackground = Settings.getPostBaseBackground();
@@ -7262,6 +7359,8 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
         return 'var(--xt-scroll-marker-ghost, #888888)';
       case 'Scroll Marker Unread Color':
         return 'var(--xt-scroll-marker-unread, #ffd400)';
+      case 'Scroll Marker Hot Color':
+        return 'var(--xt-scroll-marker-hot, #ff8c1a)';
       case 'Text Color':
         return 'var(--xt-text-color, #111111)';
       case 'Link Text Color':
@@ -7666,10 +7765,6 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
     return out;
   },
 
-  findCustomSiteTheme(name: string) {
-    return Settings.customSiteThemeList().find((t: { name: string }) => t.name === name) || null;
-  },
-
   nativeSiteThemes(): string[] {
     const themes: string[] = [];
     const seen = new Set<string>();
@@ -8028,6 +8123,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       'Scrollbar Mark Quotes You',
       'Scrollbar Mark Ghost Posts',
       'Scrollbar Mark Unread Line',
+      'Scrollbar Mark Hot Posts',
       'Scrollbar Marker Position',
       'Scrollbar Marker Hover Preview',
       'Highlight Posts Quoting You',
@@ -8202,10 +8298,12 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       'Scroll Marker You Color',
       'Scroll Marker Ghost Color',
       'Scroll Marker Unread Color',
+      'Scroll Marker Hot Color',
       'Scroll Marker Own Opacity',
       'Scroll Marker You Opacity',
       'Scroll Marker Ghost Opacity',
       'Scroll Marker Unread Opacity',
+      'Scroll Marker Hot Opacity',
       ...stylingOnlyKeys,
       'settings.customCSSEditorTheme',
       'settings.customCSSEditorExpanded',

@@ -5,6 +5,7 @@ import $ from "../platform/$";
 import $$ from "../platform/$$";
 import Captcha from "../Posting/Captcha";
 import PostSuccessful from "../Posting/PostSuccessful";
+import SigninCaptcha from "../Posting/SigninCaptcha";
 import ImageHost from "../Images/ImageHost";
 import { g, Conf, d, doc } from "../globals/globals";
 import BoardConfig from "../General/BoardConfig";
@@ -204,6 +205,8 @@ $\
           }
         } else if (pathname[2] === 'post') {
           PostSuccessful.init();
+        } else if (pathname[1] === 'signin') {
+          SigninCaptcha.init();
         }
         return;
     }
@@ -312,10 +315,6 @@ $\
     for (node of $$('.prettyprint', bq)) {
       $.replace(node, [$.tn('[code]'), ...node.childNodes, $.tn('[/code]')]);
     }
-  },
-
-  hasCORS(url: string) {
-    return url.split('/').slice(0, 3).join('/') === (location.protocol + '//a.4cdn.org');
   },
 
   sfwBoards(sfw: boolean) {
