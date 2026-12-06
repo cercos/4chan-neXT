@@ -72,7 +72,6 @@ var ThreadWatcher = {
   unreaddb: null as any,
   unreadEnabled: false,
   draggingLine: null as any,
-  dragOriginNext: null as ChildNode | null,
   dragDropped: false,
   hoveredThumbnail: null as any,
   thumbnailHover: null as any,
@@ -89,7 +88,6 @@ var ThreadWatcher = {
         return;
       }
       ThreadWatcher.draggingLine = this;
-      ThreadWatcher.dragOriginNext = this.nextSibling;
       ThreadWatcher.dragDropped = false;
       this.classList.add('drag-ghost');
       setTimeout(() => {
@@ -106,9 +104,12 @@ var ThreadWatcher = {
       }
     },
     end() {
+      // The dragged line itself is the placeholder (over() moves it live), so
+      // releasing anywhere, even off the list, commits where it is shown.
       const line = ThreadWatcher.draggingLine;
-      if (line && !ThreadWatcher.dragDropped && ThreadWatcher.list) {
-        ThreadWatcher.list.insertBefore(line, ThreadWatcher.dragOriginNext);
+      if (line && !ThreadWatcher.dragDropped && line.parentNode === ThreadWatcher.list) {
+        ThreadWatcher.persistOrderFromDOM();
+        ThreadWatcher.refreshIcon();
       }
       ThreadWatcher.clearDragState();
     },
@@ -1145,7 +1146,6 @@ var ThreadWatcher = {
       ThreadWatcher.draggingLine.classList.remove('drag');
     }
     ThreadWatcher.draggingLine = null;
-    ThreadWatcher.dragOriginNext = null;
     ThreadWatcher.dragDropped = false;
   },
 
