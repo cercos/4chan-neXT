@@ -4073,6 +4073,35 @@ var QR = {
             return QR.postingIsEnabled && !!file && (file.isImage || file.isVideo);
           }
         });
+
+        const video = $.el('a', {
+          className: 'edit-link',
+          href: 'javascript:;',
+          textContent: 'Edit video'
+        });
+        $.on(video, 'click', this.editVideo);
+        (Menu as any).menu.addEntry({ // loose: menu owned by ../Menu/Menu
+          el: video,
+          order: 91,
+          open(post: Post) {
+            QR.oekaki.menu.post = post;
+            return QR.postingIsEnabled && !!Conf['Dogiri Editor'] && !!post.file?.isVideo;
+          }
+        });
+      },
+
+      editVideo(e?: Event) {
+        e?.preventDefault();
+        const { post } = QR.oekaki.menu;
+        const target = QR.oekaki.menu.preparePost(post);
+        if (!target) { return; }
+        return CrossOrigin.file(post.file.url, async function (blob) {
+          if (!blob) { return QR.error("Can't load file."); }
+          await target.setFile(new File([blob], post.file.name, { type: blob.type }));
+          target.select();
+          $.addClass(QR.nodes.el, 'dump');
+          QR.nodes.dogiriButton.click();
+        });
       },
 
       preparePost(post: Post): any {

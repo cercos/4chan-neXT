@@ -937,6 +937,9 @@ html.xt-settings-open {
 .remember-layout-toggle input {
   margin: 0;
 }
+.settings-actions > label > input + span {
+  margin-left: 4px;
+}
 .highlight-next-toggle {
   align-items: center;
   cursor: pointer;
@@ -3648,8 +3651,15 @@ body > #overlay:not(.media-preview) {
   flex: 0 0 auto;
   margin-left: auto;
 }
-.section-styling .styling-variant-badge + .custom-css-summary-detach {
+.section-styling[data-editing-other="true"] .styling-variant-badge + .custom-css-summary-detach {
   margin-left: 0;
+}
+#xt-settings-overlay .section-styling:not([data-editing-other="true"]) details[data-variant-aware="true"] > summary > .styling-variant-badge,
+#xt-settings-overlay .section-styling:not([data-editing-other="true"]) details[data-variant-aware="true"] > summary .styling-section-summary-text::after {
+  display: none;
+}
+.section-styling .styling-site-style > .styling-theme-row {
+  padding: 0 8px;
 }
 /* Push the bracket/autocomplete toggles to the right of the controls row, leaving
    the syntax-theme select and Format CSS on the left. */

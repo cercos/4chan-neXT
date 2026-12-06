@@ -168,7 +168,14 @@ const tsPlugin = typescript({
         },
       }),
       inlineFile({
+        include: "**/src/config/user.css",
+        transformer(css) {
+          return css.replace(/\r\n/g, '\n').trim();
+        },
+      }),
+      inlineFile({
         include: ["**/*.css"],
+        exclude: "**/src/config/user.css",
         transformer(css) {
           // Compress inlined CSS in every build. Output is functionally identical
           // and bundle CSS isn't hand-edited; keeps the readable build smaller

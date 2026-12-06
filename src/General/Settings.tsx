@@ -4502,6 +4502,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
         ? ''
         : ` — you are editing the ${editing.toUpperCase()} variant, which is not currently applied`;
       variantHint.textContent = `Active variant: ${reason}${editingNote}.`;
+      ((section.closest('.section-styling') as HTMLElement | null) || section).dataset.editingOther = String(editing !== board);
     };
     const updateVariantTabsSelected = () => {
       const v = Settings.stylingEditingVariant || 'sfw';
@@ -4523,6 +4524,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       const shortLabel = variant.toUpperCase();
       if (variantBar) variantBar.dataset.editingVariant = variant;
       stylingHost.dataset.editingVariant = variant;
+      stylingHost.dataset.editingOther = String(variant !== Settings.getBoardVariant());
       for (const detail of $$('details[data-variant-aware="true"]', section) as HTMLElement[]) {
         detail.dataset.variantLabel = shortLabel;
         const summaryText = $('.styling-section-summary-text', detail) as HTMLElement | null;
