@@ -16,17 +16,17 @@ describe('parseWaitSeconds', () => {
 
 describe('delayBlocksPost', () => {
   it('blocks only the matching post type and thread for a normal delay', () => {
-    expect(delayBlocksPost({ type: 'reply', threadID: 5, delay: 30 }, 'reply', 5)).toBe(true);
-    expect(delayBlocksPost({ type: 'reply', threadID: 5, delay: 30 }, 'image', 5)).toBe(false);
-    expect(delayBlocksPost({ type: 'reply', threadID: 5, delay: 30 }, 'reply', 6)).toBe(false);
+    expect(delayBlocksPost({ type: 'reply', threadID: 5 }, 'reply', 5)).toBe(true);
+    expect(delayBlocksPost({ type: 'reply', threadID: 5 }, 'image', 5)).toBe(false);
+    expect(delayBlocksPost({ type: 'reply', threadID: 5 }, 'reply', 6)).toBe(false);
   });
 
   it('blocks every post for a mute', () => {
-    expect(delayBlocksPost({ type: 'mute', delay: 30 }, 'thread', undefined)).toBe(true);
+    expect(delayBlocksPost({ type: 'mute' }, 'thread', undefined)).toBe(true);
   });
 
   it('blocks every post while waiting for a captcha', () => {
-    expect(delayBlocksPost({ type: 'captcha', delay: 30 }, 'reply', 5)).toBe(true);
-    expect(delayBlocksPost({ type: 'captcha', delay: 30 }, 'thread', undefined)).toBe(true);
+    expect(delayBlocksPost({ type: 'captcha' }, 'reply', 5)).toBe(true);
+    expect(delayBlocksPost({ type: 'captcha' }, 'thread', undefined)).toBe(true);
   });
 });

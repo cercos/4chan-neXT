@@ -79,7 +79,7 @@ beforeEach(() => {
   events.length = 0;
   vi.mocked($.set).mockClear();
   (Conf as any)['neXT News'] = true;
-  News.state = { feed: null, read: [] };
+  News.state = { feed: null, read: [], pulsed: [] };
 });
 
 describe('News.shouldCheck', () => {
