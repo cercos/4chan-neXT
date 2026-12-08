@@ -1772,6 +1772,7 @@ current-archive-text:"Archive"]
 export const styleVariantKeys = [
   'siteStyle',
   'usercss',
+  'backgroundImageURLs',
   'textColorMode',
   'Text Color', 'Link Text Color', 'Quote Text Color', 'Dead Link Text Color',
   'Highlight Own Color', 'Highlight You Color', 'Highlight Ghost Color',

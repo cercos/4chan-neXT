@@ -4610,6 +4610,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
         // active variant's `usercss` slot, but the <style> tag only updates
         // when we tell it to).
         if (Conf['Custom CSS']) CustomCSS.update();
+        BackgroundImage.update();
         $.event('CustomSiteThemeChanged');
         $.event('RefreshScrollMarkers');
         refreshSuggestedPalettesIfOpen();
@@ -8236,6 +8237,8 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
     options['Styling'] = [
       'Background Image',
       'backgroundImageURLs',
+      'backgroundImageURLs SFW',
+      'backgroundImageURLs NSFW',
       'customCSSHome',
       'siteStyle',
       'siteStyleHome',

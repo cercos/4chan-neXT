@@ -1,3 +1,5 @@
+import BoardConfig from "../General/BoardConfig";
+import Settings from "../General/Settings";
 import { Conf, d } from "../globals/globals";
 import Main from "../main/Main";
 import $ from "../platform/$";
@@ -9,11 +11,14 @@ const BackgroundImage = {
 
   init() {
     if (!Conf['Background Image']) { return; }
-    Main.ready(BackgroundImage.update);
+    Main.ready(() => {
+      BackgroundImage.update();
+      BoardConfig.ready(BackgroundImage.update);
+    });
   },
 
   urls() {
-    return parseBackgroundImageURLs(Conf['backgroundImageURLs']);
+    return parseBackgroundImageURLs(Settings.styleConf('backgroundImageURLs'));
   },
 
   update() {
