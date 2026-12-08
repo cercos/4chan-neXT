@@ -345,6 +345,20 @@ audio.controls-added {
   min-height: 360px;
 }
 
+#backgroundimage {
+  position: fixed;
+  top: 100px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background-repeat: no-repeat;
+  background-size: contain;
+  background-position: right bottom;
+  opacity: 0.5;
+  z-index: -1;
+  pointer-events: none;
+}
+
 /* fixed, z-index */
 #overlay,
 #xt-settings-overlay,
@@ -3634,6 +3648,12 @@ body > #overlay:not(.media-preview) {
 .section-styling .custom-css-note {
   margin: 0 0 8px;
   opacity: .85;
+}
+.section-styling .styling-background-image-urls {
+  box-sizing: border-box;
+  min-height: 5em;
+  resize: vertical;
+  width: 100%;
 }
 .section-styling .custom-css-controls > label {
   align-items: center;

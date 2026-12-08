@@ -13,6 +13,7 @@ import { extraSolver } from '../Posting/CaptchaExtraSolver';
 import { ENGINE_SIZE_MB, ORT_JS_URL, ORT_VERSION, ORT_WASM_URL, downloadEngine, downloadModel, engineDownloaded, installedModel, latestModel, modelCompatible, modelName, modelUpdateAvailable, removeEngine, removeModel, type ModelInfo } from '../Posting/CaptchaBrowserSolver';
 import ImageHost from '../Images/ImageHost';
 import { noWebmTitleMetadataSites } from '../Images/Metadata';
+import BackgroundImage from '../Miscellaneous/BackgroundImage';
 import CustomCSS from '../Miscellaneous/CustomCSS';
 import FileInfo from '../Miscellaneous/FileInfo';
 import Keybinds from '../Miscellaneous/Keybinds';
@@ -3992,6 +3993,17 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
     inputs['usercss'].disabled = !Conf['Custom CSS'];
     $.on(customCSS, 'change', Settings.togglecss);
     Settings.initCustomCSSEditor(section, inputs['usercss'] as unknown as HTMLTextAreaElement);
+
+    const bgToggle = inputs['Background Image'] as HTMLInputElement | undefined;
+    const bgURLs = inputs['backgroundImageURLs'] as HTMLTextAreaElement | undefined;
+    if (bgToggle && bgURLs) {
+      bgURLs.disabled = !Conf['Background Image'];
+      $.on(bgToggle, 'change', () => {
+        bgURLs.disabled = !bgToggle.checked;
+        BackgroundImage.update();
+      });
+      $.on(bgURLs, 'change', () => BackgroundImage.update());
+    }
 
     const populateInputsFromLoaded = (loaded: Record<string, any>) => {
       const prevBgCache = Settings.styleBgCache;
@@ -8222,6 +8234,8 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
     options['Filters'] = Object.keys(Config.filter).concat(['easyFilters']);
 
     options['Styling'] = [
+      'Background Image',
+      'backgroundImageURLs',
       'customCSSHome',
       'siteStyle',
       'siteStyleHome',

@@ -6,8 +6,8 @@
   },
   "counts": {
     "xt": 259,
-    "next": 451,
-    "added": 186,
+    "next": 452,
+    "added": 187,
     "changed": 5
   },
   "added": [
@@ -15,6 +15,7 @@
     "Auto Prune Read Only",
     "Auto-close Tags",
     "Auto-update Browser Model",
+    "Background Image",
     "Captcha Solver",
     "Catalog Columns",
     "Catalog Highlight Border Width",
