@@ -239,6 +239,9 @@ var QR = {
 
     window.addEventListener('message', event => {
       if (event.data?.twister?.error) {
+        // TCaptcha also receives this frame message and reports it through its errorCb
+        // (CaptchaT.onServiceError), so showing it here too doubled the notice.
+        if ((QR.captcha as typeof Captcha.t | undefined)?.nodes?.container) { return; }
         QR.error($.el('div', { innerHTML: event.data.twister.error }));
       }
     });

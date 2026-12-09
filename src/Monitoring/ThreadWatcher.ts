@@ -7,6 +7,7 @@ import DataBoard from '../classes/DataBoard';
 import Thread from '../classes/Thread';
 import type Post from '../classes/Post';
 import Filter from '../Filtering/Filter';
+import FilterWatch from '../Filtering/FilterWatch';
 import Main from '../main/Main';
 import { detectMobileDevice, resolveMobileLayout } from '../Miscellaneous/MobileLayout';
 import $$ from '../platform/$$';
@@ -720,6 +721,8 @@ var ThreadWatcher = {
             for (var board of boards) {
               ThreadWatcher.fetchBoard(board, deep);
             }
+            // Look for new threads matching `watch` filters (new generals) on the boards they name.
+            FilterWatch.scan();
             db.setLastChecked();
             if (deep) { db.setLastChecked('lastChecked2'); }
           }
@@ -953,13 +956,35 @@ var ThreadWatcher = {
     return ThreadWatcher.sortComparators[mode as keyof typeof ThreadWatcher.sortComparators] ? mode : '';
   },
 
-  // Composed comparator: primary, then the optional secondary, then a stable
-  // date-added tiebreak so the order is always deterministic.
+  // The direction each comparator sorts in by itself: Board runs A to Z, every
+  // other mode puts the highest or newest first.
+  sortNaturalOrder(mode: string): 'asc' | 'desc' {
+    return mode === 'board' ? 'asc' : 'desc';
+  },
+
+  // The sort direction ('' for Manual, which has none): the saved choice, or
+  // the primary mode's natural direction when none has been picked.
+  sortOrder(): '' | 'asc' | 'desc' {
+    const mode = ThreadWatcher.sortMode();
+    if (mode === 'manual') { return ''; }
+    const saved = Conf['Thread Watcher Sort Order'];
+    return saved === 'asc' || saved === 'desc' ? saved : ThreadWatcher.sortNaturalOrder(mode);
+  },
+
+  // Composed comparator: primary, then the optional secondary, both in the
+  // chosen direction, then a stable date-added tiebreak so the order is always deterministic.
   sortComparator() {
     const cmp = ThreadWatcher.sortComparators;
-    const primary = cmp[ThreadWatcher.sortMode() as keyof typeof cmp];
+    const mode = ThreadWatcher.sortMode();
+    const base = cmp[mode as keyof typeof cmp];
+    const order = ThreadWatcher.sortOrder();
+    const dirFor = (m: string) => (order && order !== ThreadWatcher.sortNaturalOrder(m) ? -1 : 1);
+    const dir = dirFor(mode);
+    const primary = (a: any, b: any) => dir * base(a, b);
     const sec = ThreadWatcher.sortMode2();
-    const secondary = sec ? cmp[sec as keyof typeof cmp] : null;
+    const secBase = sec ? cmp[sec as keyof typeof cmp] : null;
+    const secDir = sec ? dirFor(sec) : 1;
+    const secondary = secBase ? (a: any, b: any) => secDir * secBase(a, b) : null;
     const tiebreak = cmp['date-added'];
     return (a: any, b: any) => primary(a, b) || (secondary ? secondary(a, b) : 0) || tiebreak(a, b);
   },
@@ -2184,65 +2209,75 @@ var ThreadWatcher = {
       };
 
       // Whether the current primary is one whose values cluster into ties, in
-      // which case the "Then by" secondary submenu is selectable.
+      // which case the "Then by" options are offered.
       const secondaryShown = () =>
         ThreadWatcher.secondarySortablePrimaries.includes(ThreadWatcher.sortMode());
 
-      // Greys out / re-enables the "Then by" submenu live when the primary
-      // changes (assigned once its element exists). pointer-events is disabled
-      // via CSS while greyed so the submenu can't be opened.
-      let updateThenBy = () => {};
+      // A non-clickable heading row; `divider` draws a rule above it.
+      const makeHead = (label: string, divider: boolean, visibleFor?: () => boolean) => {
+        const el = $.el('a', { href: 'javascript:;', textContent: label });
+        $.addClass(el, 'watcher-sort-head');
+        if (divider) { $.addClass(el, 'watcher-sort-divider'); }
+        $.on(el, 'mousedown', e => e.stopPropagation());
+        $.on(el, 'click', e => e.stopPropagation());
+        const updateVisible = () => { el.style.display = (visibleFor && !visibleFor()) ? 'none' : ''; };
+        const entry: any = { el, updateCheck() {}, updateVisible, open() { updateVisible(); return true; } };
+        allOptions.push(entry);
+        return entry;
+      };
 
-      // Primary sort: every mode is selectable.
-      const primaryEntries = sortOptions.map(([value, label], i) => {
-        const entry = makeOption(value, label, () => ThreadWatcher.sortMode() === value, () => {
+      // Sort by: every mode is selectable.
+      const primaryEntries = sortOptions.map(([value, label]) =>
+        makeOption(value, label, () => ThreadWatcher.sortMode() === value, () => {
           $.set('Thread Watcher Sort', value);
           Conf['Thread Watcher Sort'] = value;
           ThreadWatcher.refresh();
-          updateThenBy();
-        });
-        entry.order = i + 1;
-        return entry;
-      });
+        }));
 
-      // Secondary (tiebreak) sort: a None option plus every mode except Manual
-      // and whichever mode is the current primary.
+      // Then by (tiebreak): None plus every mode except Manual and the current
+      // primary, shown only when the primary produces ties.
       const setSecondary = (value: string) => () => {
         $.set('Thread Watcher Sort 2', value);
         Conf['Thread Watcher Sort 2'] = value;
         ThreadWatcher.refresh();
       };
       const secondaryEntries = [
-        makeOption('none', 'None', () => !ThreadWatcher.sortMode2(), setSecondary('')),
+        makeOption('none', 'None', () => !ThreadWatcher.sortMode2(), setSecondary(''), secondaryShown),
         ...sortOptions
           .filter(([value]) => value !== 'manual')
           .map(([value, label]) => makeOption(
             value, label,
             () => ThreadWatcher.sortMode2() === value,
             setSecondary(value),
-            () => value !== ThreadWatcher.sortMode()
+            () => secondaryShown() && value !== ThreadWatcher.sortMode()
           ))
-      ].map((entry, i) => { entry.order = i + 1; return entry; });
+      ];
 
-      // "Then by" nested submenu: always present, greyed out (and un-openable)
-      // unless the primary produces ties.
-      const thenByEl = $.el('a', { href: 'javascript:;', textContent: 'Then by' });
-      updateThenBy = () => thenByEl.classList.toggle('disabled', !secondaryShown());
-      const thenByEntry = {
-        el: thenByEl,
-        order: 50,
-        subEntries: secondaryEntries,
-        open() {
-          updateThenBy();
-          return true;
-        }
+      // Direction of both sorts; Manual has none.
+      const ordered = () => ThreadWatcher.sortMode() !== 'manual';
+      const setOrder = (value: 'asc' | 'desc') => () => {
+        $.set('Thread Watcher Sort Order', value);
+        Conf['Thread Watcher Sort Order'] = value;
+        ThreadWatcher.refresh();
       };
-      $.addClass(thenByEl, 'watcher-sort-then-by');
+      const orderEntries = [
+        makeOption('desc', 'Descending', () => ThreadWatcher.sortOrder() === 'desc', setOrder('desc'), ordered),
+        makeOption('asc', 'Ascending', () => ThreadWatcher.sortOrder() === 'asc', setOrder('asc'), ordered),
+      ];
+
+      const subEntries = [
+        makeHead('Sort by', false),
+        ...primaryEntries,
+        makeHead('Then by', true, secondaryShown),
+        ...secondaryEntries,
+        makeHead('Order', true, ordered),
+        ...orderEntries,
+      ].map((entry, i) => { entry.order = i + 1; return entry; });
 
       this.menu.addEntry({
         el: $.el('a', { href: 'javascript:;', textContent: 'Sort' }),
         order: 50,
-        subEntries: [...primaryEntries, thenByEntry],
+        subEntries,
         open(this: { el: HTMLElement }) {
           this.el.dataset.nextKey = 'Thread Watcher Sort';
           this.el.classList.toggle('disabled', !ThreadWatcher.list.firstElementChild);

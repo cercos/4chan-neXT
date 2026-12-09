@@ -322,5 +322,22 @@ const tsPlugin = typescript({
     for (const file of ['icon16.png', 'icon48.png', 'icon128.png']) {
       await copyFile(resolve(__dirname, '../src/meta/', file), resolve(crxDir, file));
     };
+
+    if (channel) {
+      const stamp = String(Date.now());
+      const devReload = (await readFile(resolve(__dirname, '../src/meta/devReload.js'), 'utf8')).replace('__XT_DEV_STAMP__', stamp);
+      await writeFile(resolve(crxDir, 'eventPage.js'), (await readFile(resolve(crxDir, 'eventPage.js'), 'utf8')) + '\n' + devReload);
+      await copyFile(resolve(__dirname, '../src/meta/devCheck.js'), resolve(crxDir, 'devCheck.js'));
+      const manifest = JSON.parse(generateManifestJson(packageJson, version, 3));
+      manifest.permissions.push('alarms');
+      manifest.content_scripts.push({
+        js: ['devCheck.js'],
+        matches: manifest.content_scripts[0].matches,
+        exclude_matches: manifest.content_scripts[0].exclude_matches,
+        run_at: 'document_start',
+      });
+      await writeFile(resolve(crxDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
+      await writeFile(resolve(crxDir, 'build-stamp.json'), JSON.stringify({ stamp }));
+    }
   }
 })();

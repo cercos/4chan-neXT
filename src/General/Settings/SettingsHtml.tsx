@@ -28,9 +28,8 @@ const settingsHtml = () => <div id="fourchanx-settings" class="dialog">
     <div class="settings-footer-menu">
       <button type="button" class="settings-footer-menu-toggle" aria-expanded="false" aria-label="Settings actions" title="Settings actions">{Icon.raw('sliders')}</button>
       <div class="settings-actions">
-        <a href="#" class="export">Export</a>
-        <a href="#" class="import">Import</a>
-        <a href="#" class="reset">Reset Settings</a>
+        <a href="#" class="backup-open">Backup</a>
+        <a href="#" class="sync-open">Sync</a>
         <label class="highlight-next-toggle" title="Mark settings added by neXT. Green = new, orange = changed.">
           <input id="settings-highlight-next" type="checkbox" autocomplete="off" />
           <span>Highlight neXT</span>

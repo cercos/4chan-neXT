@@ -772,6 +772,102 @@ audio.controls-added {
   font-size: 11px;
   opacity: .7;
 }
+.xt-sync-popup .xt-sync {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 8px 0;
+}
+.xt-sync-popup .xt-sync p {
+  margin: 0;
+}
+.xt-sync-popup .xt-sync-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.xt-sync-popup .xt-sync-input {
+  flex: 1 1 22em;
+  min-width: 0;
+  font-family: monospace;
+}
+.xt-sync-popup .xt-sync-code {
+  font-family: monospace;
+  font-size: 12px;
+  white-space: nowrap;
+  letter-spacing: -.02em;
+  user-select: all;
+}
+.xt-sync-popup .xt-sync-note {
+  font-size: 11px;
+  opacity: .75;
+}
+.xt-sync-popup .xt-sync-error {
+  color: #d33;
+}
+.imp-exp-picker-overlay.xt-center-overlay {
+  display: block;
+}
+.xt-center-popup {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  max-height: calc(100vh - 24px);
+  animation: xt-center-pop .16s ease-out;
+}
+@keyframes xt-center-pop {
+  from { opacity: 0; transform: translate(-50%, calc(-50% - 6px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xt-center-popup { animation: none; }
+}
+.xt-sync-popup {
+  width: min(36em, calc(92vw - 2.5em));
+}
+.xt-backup-popup {
+  width: min(26em, calc(92vw - 2.5em));
+}
+.xt-backup-popup .xt-backup-text {
+  margin: 0 0 10px;
+}
+.xt-backup-popup .xt-backup-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.xt-backup-popup .xt-backup-danger {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(128, 128, 128, .3);
+}
+.xt-backup-popup .xt-backup-note {
+  font-size: 11px;
+  opacity: .75;
+}
+.xt-sync-popup .xt-sync-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13em, 1fr));
+  gap: 4px 12px;
+  margin: 6px 0;
+}
+.xt-sync-popup .xt-sync-status-row {
+  justify-content: space-between;
+}
+.xt-sync-popup .xt-sync-more summary {
+  cursor: pointer;
+  user-select: none;
+}
+.xt-sync-popup .xt-sync-more > .xt-sync-row {
+  margin-top: 6px;
+}
+.xt-sync-popup .xt-sync-groups label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 :root.tainted .report-error {
   display: none;
 }
@@ -1348,7 +1444,7 @@ html.highlight-next-global #menu .entry[data-next-status="changed"] {
 .sections-list > a:focus {
   background: rgba(128, 128, 128, .12);
 }
-.export, .import, .reset {
+.backup-open, .sync-open {
   cursor: pointer;
   text-decoration: none !important;
 }
@@ -2053,16 +2149,17 @@ div[data-checked="false"] > .suboption-list {
   text-align: center;
   margin-right: 4px;
 }
-/* "Then by" secondary submenu inside the Sort submenu: separated from the
-   primary options by a divider. While greyed out (primary doesn't support a
-   secondary sort) pointer-events are disabled so its submenu can't open. */
-.entry.watcher-sort-then-by {
+.entry.watcher-sort-head {
+  pointer-events: none;
+  cursor: default;
+  font-size: 85%;
+  font-weight: bold;
+  opacity: .6;
+}
+.entry.watcher-sort-divider {
   margin-top: 3px;
   padding-top: 5px;
   border-top: 1px solid color-mix(in srgb, currentColor 25%, transparent);
-}
-.entry.watcher-sort-then-by.disabled {
-  pointer-events: none;
 }
 .entry.watcher-attach-location-option.disabled {
   pointer-events: none;
@@ -6681,37 +6778,6 @@ input.field.tripped:not(:hover):not(:focus) {
   min-width: 0;
   min-height: 18px;
   line-height: inherit;
-}
-#qr.captcha-t .fourchanx-captcha-status-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  width: 13px;
-  height: 13px;
-  line-height: 0;
-  transform: translateY(-.5px);
-  box-sizing: border-box;
-}
-#qr.captcha-t .fourchanx-captcha-status-svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-#qr.captcha-t .fourchanx-captcha-status-icon.state-complete {
-  color: #2c9c47;
-}
-#qr.captcha-t .fourchanx-captcha-status-icon.state-failed {
-  color: #cf4a4a;
-}
-#qr.captcha-t .fourchanx-captcha-status-icon.state-expired {
-  color: #c38c2f;
-}
-#qr.captcha-t .fourchanx-captcha-status-icon.state-loading {
-  color: #4f7eaa;
-}
-#qr.captcha-t .fourchanx-captcha-status-icon.state-idle {
-  color: #6f7c8f;
 }
 #qr.captcha-t .tcaptcha-image[data-key] {
   position: relative;
