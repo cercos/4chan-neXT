@@ -6,6 +6,18 @@ import CaptchaCloudReport from "./CaptchaCloudReport";
 
 export const CLOUD_SOLVER_URL = 'https://solve.4chan-next.com/solve';
 const TIMEOUT_MS = 20000;
+const CLOUD_MODEL_URL = 'https://solve.4chan-next.com/model';
+
+export async function cloudModelName(): Promise<string> {
+  try {
+    const req = await CrossOrigin.ajaxPromise(CLOUD_MODEL_URL, { responseType: 'text', timeout: 8000 });
+    if (req.status !== 200) { return ''; }
+    const name = JSON.parse(String(req.response ?? '')).name;
+    return typeof name === 'string' ? name.trim().slice(0, 40) : '';
+  } catch {
+    return '';
+  }
+}
 
 export async function cloudSolveTasks(challenge: {tasks?: any[]}): Promise<SolveResult> { // loose: vendor TCaptcha task objects
   const tasks = challenge?.tasks;

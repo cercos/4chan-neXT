@@ -54,6 +54,12 @@
     For example: <code>/4chan X/i;boards:g;highlight;override</code> keeps any <code>/g/</code> thread whose subject mentions "4chan X" visible even if its OP body matches a hide filter elsewhere in your list.
   </li>
   <li>Show a desktop notification instead of hiding: <code>notify;</code>.</li>
+  <li>
+    Follow a general: add each new thread whose OP matches to the Thread Watcher instead of hiding it: <code>watch;</code>.<br>
+    With <code>boards</code> set, those boards are also checked each time the Thread Watcher refreshes, so the next thread is found even if you never open the board.
+    A thread is only watched once: unwatch it and it stays unwatched.<br>
+    For example: <code>/\/hsg\//i;boards:g;type:subject;watch</code>.
+  </li>
   <li>Hide all posts from this poster: <code>poster;</code>.</li>
   <li>Recursively hide replies: <code>replies;</code>.</li>
   <li>Hide anyway even if highlighting. The highlight class will be applied to the stub: <code>hide;</code>.</li>

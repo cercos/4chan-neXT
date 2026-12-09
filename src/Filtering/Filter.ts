@@ -15,6 +15,7 @@ import PostHiding from "./PostHiding";
 import ThreadHiding from "./ThreadHiding";
 import Post from "../classes/Post";
 import Recursive from "./Recursive";
+import FilterWatch from "./FilterWatch";
 
 interface FilterObj {
   regexp: string | RegExp;
@@ -28,6 +29,7 @@ interface FilterObj {
   tile?: boolean;
   top?: boolean;
   noti?: boolean;
+  watch?: boolean;
   poster?: boolean;
   replies?: boolean;
   reason?: string;
@@ -41,6 +43,7 @@ export interface FilterResults {
   hl?: string[] | null;
   top?: boolean;
   noti?: boolean;
+  watch?: boolean;
   poster?: boolean;
   replies?: boolean;
   reasons?: string[];
@@ -83,6 +86,7 @@ var Filter = {
         let poster =  false;
         let replies = false;
         let noti =    false;
+        let watch =   false;
         let override = false;
         let stub =    Conf.Stubs;
         let cmp:      ((count: number) => boolean) | undefined;
@@ -160,6 +164,9 @@ var Filter = {
           // Desktop notification
           noti = /(?:^|;)\s*notify/.test(options);
 
+          // Add matching threads to the Thread Watcher (follow a general). OPs only.
+          watch = /(?:^|;)\s*watch(?:[;:]|$)/.test(options);
+
           // Highlight the post.
           // If not specified, the highlight class will be filter-highlight.
           // Accepts a comma-separated list of classes (e.g. `highlight:xt-hl-ff0000,my-class`),
@@ -181,7 +188,7 @@ var Filter = {
           override = !!hl && /(?:^|;)\s*override(?:[;:]|$)/.test(options);
 
           // Hide the post (default case).
-          hide = hide || !(hl || noti);
+          hide = hide || !(hl || noti || watch);
 
           reason = options.match(/(?:^|;)\s*reason:([^;$]+)/)?.[1];
 
@@ -195,7 +202,7 @@ var Filter = {
           : `${key}: ${regexp}`;
 
         const filterObj: FilterObj
-          = { regexp, cmp, boards, excludes, mask, hide, stub, hl, tile, top, noti, reason, poster, replies, override, label };
+          = { regexp, cmp, boards, excludes, mask, hide, stub, hl, tile, top, noti, watch, reason, poster, replies, override, label };
 
         // Fields that this filter applies to (for 'general' filters)
         if (key === 'general') {
@@ -290,6 +297,7 @@ var Filter = {
     let hl  : string[] | undefined = undefined;
     let top: boolean | undefined = false;
     let noti           = false;
+    let watch          = false;
     let poster         = false;
     let replies        = false;
     let hlOverride     = false;
@@ -348,6 +356,7 @@ var Filter = {
           if (filter.override && filter.hl) hlOverride = true;
           if (!top) { ({ top } = filter); }
           if (filter.noti) noti = true;
+          if (filter.watch && !post.isReply) watch = true;
           if (filter.poster) poster = true;
           if (filter.replies) replies = true;
         }
@@ -357,7 +366,7 @@ var Filter = {
       hide = false;
       reasons = undefined;
     }
-    post.filterResults = {hide, stub, hl, top, noti, poster, replies, reasons};
+    post.filterResults = {hide, stub, hl, top, noti, watch, poster, replies, reasons};
     return post.filterResults;
   },
 
@@ -499,7 +508,7 @@ var Filter = {
       (!this.isReply && !this.thread.nodes.root)
     ) return;
 
-    const {hide, stub, hl, noti, poster, replies, reasons }: FilterResults = Filter.test(
+    const {hide, stub, hl, noti, watch, poster, replies, reasons }: FilterResults = Filter.test(
       this,
       (!this.isFetchedQuote && (this.isReply || (g.VIEW === 'index')))
     );
@@ -567,6 +576,9 @@ var Filter = {
         }
       }
     }
+    if (watch && !this.isReply && !this.isFetchedQuote) {
+      FilterWatch.watchThread(this.thread);
+    }
     if (noti && Unread.posts && (this.ID > Unread.lastReadPost) && !QuoteYou.isYou(this)) {
       Unread.openNotification(this, ' triggered a notification filter');
     }
@@ -612,7 +624,10 @@ var Filter = {
   catalogNode(this: Post) {
     if ((this.boardID !== g.BOARD!.ID) || !Filter.catalogData[this.ID]) { return; }
     if (QuoteYou.db?.get({siteID: g.SITE!.ID, boardID: this.boardID, threadID: this.ID, postID: this.ID})) { return; }
-    const {hide, hl, top} = Filter.test(g.SITE!.Build.parseJSON(Filter.catalogData[this.ID], this));
+    const {hide, hl, top, watch} = Filter.test(g.SITE!.Build.parseJSON(Filter.catalogData[this.ID], this));
+    if (watch) {
+      FilterWatch.watchThread(this.thread);
+    }
     if (hide) {
       this.nodes.root.hidden = true;
     }

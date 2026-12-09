@@ -32,12 +32,11 @@ New users should start with the [User Guide](./docs/user-guide.md).
 
 ## Current Release
 
-`1.2.7.8` (2026-12-05)
+`1.2.7.9` (2026-12-09)
 
-- New News page in settings for neXT news and announcements.
-- The Captcha Solver now works on the sign-in and report pages, and the Browser solver updates its model automatically.
-- New Mark Hot Posts and Pause Videos Off-Screen settings, plus Thread Watcher improvements.
-- Fixes for other userscripts being blocked, Tegaki in Chrome, X/Twitter videos and more.
+- New Sync: keep your settings and watched threads the same on all your devices.
+- New `watch` filter option to add matching threads to the Thread Watcher automatically.
+- Fixed the navigation arrows needing two clicks.
 
 See [CHANGELOG.md](./CHANGELOG.md) for full release notes.
 

@@ -59,6 +59,7 @@ import NormalizeURL from "../Miscellaneous/NormalizeURL";
 import PostJumper from "../Miscellaneous/PostJumper";
 import PSA from "../Miscellaneous/PSA";
 import News from "../Miscellaneous/News";
+import Sync from "../Miscellaneous/Sync";
 import PSAHiding from "../Miscellaneous/PSAHiding";
 import RelativeDates from "../Miscellaneous/RelativeDates";
 import RemoveSpoilers from "../Miscellaneous/RemoveSpoilers";
@@ -1350,6 +1351,7 @@ User agent: ${navigator.userAgent}\
     ['Banner',                    Banner],
     ['Announcements',             PSA],
     ['neXT News',                 News],
+    ['neXT Sync',                 Sync],
     ['Flash Features',            Flash],
     ['Reply Pruning',             ReplyPruning],
     ['Mod Contact Links',         ModContact],
