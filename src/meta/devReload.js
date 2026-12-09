@@ -17,7 +17,7 @@
     }
   };
   let busy = false;
-  const check = async (fromPage) => {
+  const check = async (/** @type {boolean} */ fromPage) => {
     if (busy) return;
     busy = true;
     try {

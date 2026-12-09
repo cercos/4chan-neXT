@@ -8730,11 +8730,11 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
   },
 
   openSyncPopup() {
-    Settings.openCenteredPopup('Sync', 'xt-sync-popup', body => Sync.render(body));
+    Settings.openCenteredPopup('Sync', 'xt-sync-popup', (body: HTMLElement) => Sync.render(body));
   },
 
   openBackupPopup() {
-    Settings.openCenteredPopup('Backup', 'xt-backup-popup', body => {
+    Settings.openCenteredPopup('Backup', 'xt-backup-popup', (body: HTMLElement) => {
       const button = (text: string, onClick: () => void) => {
         const btn = $.el('button', { type: 'button', textContent: text }) as HTMLButtonElement;
         $.on(btn, 'click', onClick);
