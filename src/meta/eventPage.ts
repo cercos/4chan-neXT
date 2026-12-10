@@ -30,8 +30,11 @@ var handlers = {
   },
 
   async ajax(request: any) {
+    const controller = request.fetchTimeout > 0 ? new AbortController() : undefined;
+    const timeout = controller && setTimeout(() => controller.abort(), request.fetchTimeout);
     try {
       const res = await fetch(request.url, {
+        signal: controller?.signal,
         method: request.method || 'GET',
         headers: request.headers || {},
         ...(request.body != null ? { body: request.body } : {}),
@@ -51,6 +54,8 @@ var handlers = {
       return { status: res.status, statusText: res.statusText, response, responseHeaderString };
     } catch (e) {
       return { error: true };
+    } finally {
+      clearTimeout(timeout);
     }
   },
 

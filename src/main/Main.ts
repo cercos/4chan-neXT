@@ -11,6 +11,7 @@ import Config from "../config/Config";
 import Icon from "../Icons/icon";
 import Anonymize from "../Filtering/Anonymize";
 import Filter from "../Filtering/Filter";
+import FilterLists from "../Filtering/FilterLists";
 import PostHiding from "../Filtering/PostHiding";
 import Recursive from "../Filtering/Recursive";
 import ThreadHiding from "../Filtering/ThreadHiding";
@@ -312,7 +313,12 @@ var Main = {
           $.set('Dump List Remove File First', legacyQRRemoveFileFirst);
         }
 
-        Site.init(Main.initFeatures);
+        const initSite = () => Site.init(Main.initFeatures);
+        if (Conf.filterListSubscriptions?.length) {
+          void FilterLists.load().catch(console.error).then(initSite);
+        } else {
+          initSite();
+        }
       });
     });
   },
@@ -1285,6 +1291,7 @@ User agent: ${navigator.userAgent}\
     ['Reveal Spoilers',           RemoveSpoilers],
     ['Resurrect Quotes',          Quotify],
     ['Fetch Ghost Posts',         GhostPosts],
+    ['Subscribed Filters',        FilterLists],
     ['Filter',                    Filter],
     ['Thread Hiding Buttons',     ThreadHiding],
     ['Reply Hiding Buttons',      PostHiding],

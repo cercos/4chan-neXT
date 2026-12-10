@@ -245,6 +245,16 @@ var CrossOrigin = {
     return new Promise((resolve) => CrossOrigin.ajax(url, { ...options, onloadend() { resolve(this); } }))
   },
 
+  async getTextWithTimeout(url: string, headers: Record<string, string>, timeout: number) {
+    if (platform === 'userscript') {
+      return CrossOrigin.ajaxPromise(url, { responseType: 'text', headers, timeout });
+    }
+    const result = await $.eventPageRequest({type: 'ajax', url, responseType: 'text', headers, fetchTimeout: timeout});
+    const response = new CrossOrigin.Request();
+    if (result?.status) $.extend(response, result);
+    return response;
+  },
+
   cache(url: string, cb: (this: XMLHttpRequest) => void) {
     return $.cache(url, cb,
       {ajax: CrossOrigin.ajax});

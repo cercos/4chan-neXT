@@ -16,6 +16,8 @@ import ThreadHiding from "./ThreadHiding";
 import Post from "../classes/Post";
 import Recursive from "./Recursive";
 import FilterWatch from "./FilterWatch";
+import FilterLists from "./FilterLists";
+import { parseReplyCount } from "./FilterRule";
 
 interface FilterObj {
   regexp: string | RegExp;
@@ -204,17 +206,22 @@ var Filter = {
         const filterObj: FilterObj
           = { regexp, cmp, boards, excludes, mask, hide, stub, hl, tile, top, noti, watch, reason, poster, replies, override, label };
 
-        // Fields that this filter applies to (for 'general' filters)
-        if (key === 'general') {
-          const types = options.match(/(?:^|;)\s*type:([^;]*)/)?.[1].split(',')
-            || ['subject', 'name', 'filename', 'comment'];
-          for (var type of types) {
-            // loose: during init these are always arrays (map conversion happens later)
-            (Filter.filters.get(type as FilterType) as FilterObj[] | undefined)?.push(filterObj) ?? Filter.filters.set(type as FilterType, [filterObj]);
-          }
-        } else {
-          (Filter.filters.get(key as FilterType) as FilterObj[] | undefined)?.push(filterObj) ?? Filter.filters.set(key as FilterType, [filterObj]);
-        }
+        const types = key === 'general'
+          ? options.match(/(?:^|;)\s*type:([^;]*)/)?.[1].split(',') || ['subject', 'name', 'filename', 'comment']
+          : [key];
+        for (const type of types) Filter.register(type, filterObj);
+      }
+
+      // Subscription options have already been parsed. Only hide behavior crosses
+      // this boundary, even if the Advanced editor gains new actions later.
+      for (const rule of FilterLists.appliedRules.get(key) ?? []) {
+        const filter: FilterObj = {
+          regexp: rule.regexp, cmp: rule.cmp, mask: rule.mask,
+          boards: Filter.parseBoards(rule.boards), excludes: Filter.parseBoards(rule.exclude),
+          hide: true, stub: rule.stub ?? Conf.Stubs, reason: rule.reason,
+          poster: rule.poster, replies: rule.replies,
+        };
+        for (const type of rule.types) Filter.register(type, filter);
       }
     }
 
@@ -241,6 +248,14 @@ var Filter = {
         cb:   Filter.node
       });
     }
+  },
+
+  // During init all buckets are arrays, including the exact-match fields.
+  register(type: string, filter: FilterObj) {
+    const key = type as FilterType;
+    const bucket = Filter.filters.get(key) as FilterObj[] | undefined;
+    if (bucket) bucket.push(filter);
+    else Filter.filters.set(key, [filter]);
   },
 
   // Parse comma-separated list of boards.
@@ -274,18 +289,7 @@ var Filter = {
 
   parseBoardsMemo: dict(),
 
-  parseCount(expression: string): ((count: number) => boolean) | undefined {
-    const m = expression.match(/^(<=|>=|<|>|=)?(\d+)$/);
-    if (!m) return undefined;
-    const n = +m[2];
-    switch (m[1]) {
-      case '<':  return count => count < n;
-      case '<=': return count => count <= n;
-      case '>':  return count => count > n;
-      case '>=': return count => count >= n;
-      default:   return count => count === n;
-    }
-  },
+  parseCount: parseReplyCount,
 
   // loose: late-assigned in catalog(); holds raw catalog JSON items keyed by thread no.
   catalogData: undefined as unknown as Record<string, any>,

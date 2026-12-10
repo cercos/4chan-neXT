@@ -99,6 +99,7 @@ interface $Static {
   crxWarningShown?: boolean;
   get(key: string | Record<string, any>, value?: any, cb?: (...args: any[]) => any): any;
   set(key: string | Record<string, any>, value?: any, cb?: (...args: any[]) => any): any;
+  setLocal(key: string, value: unknown): Promise<void>;
   delete(keys: string | string[], cb?: (...args: any[]) => any): any;
   clear(cb?: (...args: any[]) => any): any;
   syncChannel?: any;
@@ -762,6 +763,10 @@ if (platform === 'crx') {
     };
   }
 
+  $.setLocal = (key, value) => new Promise((resolve, reject) => {
+    ext.set('local', $.item(key, value), error => error ? reject(new Error(error)) : resolve());
+  });
+
   ext.onChanged(function(changes, area) {
     for (var key in changes) {
       var oldValue = $.oldValue.local[key] ?? $.oldValue.sync[key];
@@ -971,6 +976,8 @@ if (platform === 'crx') {
       });
     });
 
+    $.setLocal = (key, value) => GM.setValue(g.NAMESPACE + key, JSON.stringify(value));
+
     $.clear = cb => GM.listValues().then(keys => $.delete(keys.map(key => key.replace(g.NAMESPACE, '')), cb)).catch( () => $.delete(Object.keys(Conf).concat(['previousversion', 'QR Size', 'QR.persona']), cb));
   } else {
     if (typeof GM_deleteValue !== 'undefined' && GM_deleteValue !== null) {
@@ -1110,6 +1117,11 @@ if (platform === 'crx') {
         return cb?.();
       });
     });
+
+    $.setLocal = async (key, value) => {
+      if ($.cantSet) throw new Error('Storage is unavailable.');
+      $.setValue(g.NAMESPACE + key, JSON.stringify(value));
+    };
 
     $.clear = function(cb) {
       // XXX https://github.com/greasemonkey/greasemonkey/issues/2033

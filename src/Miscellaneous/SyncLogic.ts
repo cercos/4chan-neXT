@@ -48,7 +48,7 @@ const LOCAL_KEYS = new Set([
   'hiddenThreads', 'hiddenPosts', 'hiddenPosterIds', 'lastReadPosts', 'yourPosts',
   'watchedThreads', 'watcherBackup', 'watcherLastModified', 'customTitles',
 ]);
-const LOCAL_PREFIXES = ['sync.', 'settings.', 'news', 'Dogiri '];
+const LOCAL_PREFIXES = ['sync.', 'settings.', 'filterListCache.', 'news', 'Dogiri '];
 
 export const EXTRA_KEYS = ['customSiteThemes', 'savedHighlightPalettes', 'easyFilters', 'favoriteBoards', 'selectedArchives'];
 
