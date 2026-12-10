@@ -305,6 +305,59 @@
 
 </details>
 
+<details open class="styling-text-colors" data-styling-section="textColors">
+  <summary>Text Colors</summary>
+  <div class="styling-theme-row">
+    <label data-next-manual-status="added">Mode:
+      <select name="textColorMode">
+        <option value="default">Defaults</option>
+        <option value="auto">Auto</option>
+        <option value="manual">Manual</option>
+      </select>
+    </label>
+  </div>
+  <p>Defaults keeps the theme's own text, link and greentext colors. Auto chooses readable text/link colors from the active page background. Switch to Manual to set your own values.</p>
+  <div id="styling-text-color-manual" class="styling-tree">
+    <div class="styling-inline-option">
+      <label>Text</label>
+      <span class="styling-inline-controls">
+        <input type="color" name="Text Color">
+        <button type="button" data-clear="Text Color" title="Clear">✕</button>
+      </span>
+    </div>
+    <div class="styling-inline-option">
+      <label>Links</label>
+      <span class="styling-inline-controls">
+        <input type="color" name="Link Text Color">
+        <button type="button" data-clear="Link Text Color" title="Clear">✕</button>
+      </span>
+    </div>
+    <div class="styling-inline-option">
+      <label>Quotes</label>
+      <span class="styling-inline-controls">
+        <input type="color" name="Quote Text Color">
+        <button type="button" data-clear="Quote Text Color" title="Clear">✕</button>
+      </span>
+    </div>
+    <div class="styling-inline-option">
+      <label>Dead links</label>
+      <span class="styling-inline-controls">
+        <input type="color" name="Dead Link Text Color">
+        <button type="button" data-clear="Dead Link Text Color" title="Clear">✕</button>
+      </span>
+    </div>
+  </div>
+</details>
+
+<details open class="styling-background-image" data-next-section="added">
+  <summary>Background Image</summary>
+  <div class="custom-css-toggle-row">
+    <label><input type="checkbox" name="Background Image"> Show a background image</label>
+  </div>
+  <p class="custom-css-note">One image URL per line (https or data:image). With several, a random one is picked on each page load. Lines starting with # are ignored.</p>
+  <textarea hidden name="backgroundImageURLs" class="field styling-background-image-urls" spellcheck="false" wrap="off" placeholder="https://example.com/image.png"></textarea>
+</details>
+
 <details open class="styling-custom-css" data-styling-section="customCSS" data-next-section="changed">
   <summary>Custom CSS<button type="button" id="custom-css-detach" data-open="false" class="custom-css-summary-detach">Detach</button></summary>
   <div class="custom-css-toggle-row">

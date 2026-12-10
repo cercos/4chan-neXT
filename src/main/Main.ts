@@ -66,6 +66,7 @@ import RemoveSpoilers from "../Miscellaneous/RemoveSpoilers";
 import ThreadLinks from "../Miscellaneous/ThreadLinks";
 import Time from "../Miscellaneous/Time";
 import Tinyboard from "../Miscellaneous/Tinyboard";
+import BackgroundImage from "../Miscellaneous/BackgroundImage";
 import Favicon from "../Monitoring/Favicon";
 import MarkNewIPs from "../Monitoring/MarkNewIPs";
 import ReplyPruning from "../Monitoring/ReplyPruning";
@@ -1280,6 +1281,7 @@ User agent: ${navigator.userAgent}\
     ['Highlight by User ID',      IDHighlight],
     ['Count Posts by ID',         IDPostCount],
     ['Custom CSS',                CustomCSS],
+    ['Background Image',          BackgroundImage],
     ['Thread Links',              ThreadLinks],
     ['Linkify',                   Linkify],
     ['Reveal Spoilers',           RemoveSpoilers],

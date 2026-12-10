@@ -158,6 +158,10 @@ const Config = {
         true,
         'Mark your posts and replies to them on the scroll bar.'
       ],
+      'Background Image': [
+        false,
+        'Show an image, faded, in the bottom right corner of the page. Set the image URLs under Settings > Styling > Background Image, one per line; with several, a random one is picked on each page load.'
+      ],
     },
 
     'Linkification': {
@@ -1419,6 +1423,8 @@ current-archive-text:"Archive"]
 
   usercss: userCss,
 
+  backgroundImageURLs: '',
+
   hotkeys: {
     // QR & Options
     'Toggle board list': [
@@ -1767,6 +1773,7 @@ current-archive-text:"Archive"]
 export const styleVariantKeys = [
   'siteStyle',
   'usercss',
+  'backgroundImageURLs',
   'textColorMode',
   'Text Color', 'Link Text Color', 'Quote Text Color', 'Dead Link Text Color',
   'Highlight Own Color', 'Highlight You Color', 'Highlight Ghost Color',
