@@ -1144,6 +1144,7 @@ const Config = {
   },
 
   easyFilters: '',
+  filterListSubscriptions: [[] as string[]],
 
   sauces: `\
 # Known filename formats:

@@ -36,6 +36,8 @@ import { dict } from '../platform/helpers';
 import Icon, { ICON_SETS } from '../Icons/icon';
 import { dragstart } from './UI';
 import Filter from '../Filtering/Filter';
+import FilterListsSettings from './Settings/FilterListsSettings';
+import { SUBSCRIPTIONS } from '../Filtering/FilterLists';
 import QuoteYou from '../Quotelinks/QuoteYou';
 import Index from './Index';
 import BoardConfig from './BoardConfig';
@@ -8232,7 +8234,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       'QR.personas'
     ];
 
-    options['Filters'] = Object.keys(Config.filter).concat(['easyFilters']);
+    options['Filters'] = Object.keys(Config.filter).concat(['easyFilters', SUBSCRIPTIONS]);
 
     options['Styling'] = [
       'customCSSHome',
@@ -8993,7 +8995,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
     $.add(simpleModePanel, simplePanel);
     $.add(advancedModePanel, advancedPanel);
     $.add(details, [subnav, simpleModePanel, advancedModePanel]);
-    $.add(section, details);
+    $.add(section, [details, FilterListsSettings()]);
 
     const panelByMode = {
       simple: simpleModePanel,

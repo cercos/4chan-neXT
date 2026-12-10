@@ -229,6 +229,25 @@ Hiding threads:
 - Shift+click the hide button to hide a thread (the default). The modifier is configurable through a keybind, so you can reassign it to whatever modifier(s) you prefer.
 - The `Undo last hide/filter` keybind (default `Ctrl+Z`) undoes recent thread hides and MD5 filters.
 
+### Subscribed lists
+
+Open **Filters → Subscribed lists** and paste the HTTPS URL of a plain text list. Select **Subscribe** and then **Reload to apply**. neXT checks for updates hourly while you browse with filtering enabled. You can also select **Update now**. If a refresh fails, neXT keeps using the last valid version. Reload after updating or removing a list to apply the change. On a new device running the extension, use **Update now** to grant access to a synced list's host if prompted.
+
+List files use neXT's Advanced hide rules, grouped by filter field. For example:
+
+```text
+# Hide matching posts on /g/
+[comment]
+/weekly sale/i;boards:g
+
+[MD5]
+/nS7TvFFK1r/3fd1aNtcLQA==/
+```
+
+Start each group with a field name, such as `[comment]`, `[subject]`, or `[MD5]`. Blank lines and lines starting with `#` are ignored. Bracketed field names are case sensitive. EasyList and uBlock Origin rules use a different format.
+
+A subscription can hide matches, scope a rule to boards and post types, and set the plain text reason shown in a stub. Each option may appear once per rule. An unsupported field or action rejects the entire update and keeps the last valid list. Personal Advanced filters also support actions such as highlighting, watching, and notifications.
+
 ## Quick Reply And Posting
 
 Quick Reply is the all-in-one posting form. It includes posting, file handling, captcha behavior, comment preview, and QR layout behavior.
