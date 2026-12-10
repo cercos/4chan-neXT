@@ -1352,7 +1352,15 @@ var Settings: any = {
         // bare marked text would split the title into several flex items that
         // `justify-content:space-between` spreads apart. Keep it as one inline
         // unit by wrapping the highlighted text in a single span.
-        el.innerHTML = `<span class="settings-search-text">${source.replace(rx, '<mark>$1</mark>')}</span>`;
+        const wrapper = $.el('span', { className: 'settings-search-text' });
+        let offset = 0;
+        for (const match of source.matchAll(rx)) {
+          const start = match.index!;
+          wrapper.append(source.slice(offset, start), $.el('mark', { textContent: match[0] }));
+          offset = start + match[0].length;
+        }
+        wrapper.append(source.slice(offset));
+        el.replaceChildren(wrapper);
       } else {
         el.textContent = source;
       }
