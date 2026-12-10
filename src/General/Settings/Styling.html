@@ -30,10 +30,54 @@
   <div id="styling-site-style-note" class="note" hidden></div>
 </details>
 
+<details open class="styling-text-colors" data-styling-section="textColors">
+  <summary>Text Colors</summary>
+  <div class="styling-theme-row">
+    <label data-next-manual-status="added">Mode:
+      <select name="textColorMode">
+        <option value="default">Defaults</option>
+        <option value="auto">Auto</option>
+        <option value="manual">Manual</option>
+      </select>
+    </label>
+  </div>
+  <p>Defaults keeps the theme's own text, link and greentext colors. Auto chooses readable text/link colors from the active page background. Switch to Manual to set your own values.</p>
+  <div id="styling-text-color-manual" class="styling-tree">
+    <div class="styling-inline-option">
+      <label>Text</label>
+      <span class="styling-inline-controls">
+        <input type="color" name="Text Color">
+        <button type="button" data-clear="Text Color" title="Clear">✕</button>
+      </span>
+    </div>
+    <div class="styling-inline-option">
+      <label>Links</label>
+      <span class="styling-inline-controls">
+        <input type="color" name="Link Text Color">
+        <button type="button" data-clear="Link Text Color" title="Clear">✕</button>
+      </span>
+    </div>
+    <div class="styling-inline-option">
+      <label>Quotes</label>
+      <span class="styling-inline-controls">
+        <input type="color" name="Quote Text Color">
+        <button type="button" data-clear="Quote Text Color" title="Clear">✕</button>
+      </span>
+    </div>
+    <div class="styling-inline-option">
+      <label>Dead links</label>
+      <span class="styling-inline-controls">
+        <input type="color" name="Dead Link Text Color">
+        <button type="button" data-clear="Dead Link Text Color" title="Clear">✕</button>
+      </span>
+    </div>
+  </div>
+</details>
+
 <details open data-styling-section="highlights" data-next-section="added">
   <summary>Highlights</summary>
   <div class="styling-highlight-intro">
-    <p>Each row is one highlight state. Click a row to open its colors and scrollbar marker; only one stays open at a time. Each row shows a live preview of its style. The master toggles turn whole groups on or off.</p>
+    <p title="Click a row to open its colors and scrollbar marker; only one stays open at a time. Each row shows a live preview of its style.">Click a row to change its colors. The checkboxes turn whole groups on or off.</p>
   </div>
 
   <div data-name="Thread Highlights" class="styling-hl-group styling-hl-group-thread">

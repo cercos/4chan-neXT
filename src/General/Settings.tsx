@@ -11,6 +11,7 @@ import Config, { styleVariantKeys } from '../config/Config';
 import CaptchaTrainingLog from '../Posting/CaptchaTrainingLog';
 import { extraSolver } from '../Posting/CaptchaExtraSolver';
 import { ENGINE_SIZE_MB, ORT_JS_URL, ORT_VERSION, ORT_WASM_URL, downloadEngine, downloadModel, engineDownloaded, installedModel, latestModel, modelCompatible, modelName, modelUpdateAvailable, removeEngine, removeModel, type ModelInfo } from '../Posting/CaptchaBrowserSolver';
+import { cloudModelName } from '../Posting/CaptchaCloudSolver';
 import ImageHost from '../Images/ImageHost';
 import { noWebmTitleMetadataSites } from '../Images/Metadata';
 import BackgroundImage from '../Miscellaneous/BackgroundImage';
@@ -42,6 +43,7 @@ import BoardConfig from './BoardConfig';
 import nextSettingsDiff from '../config/nextSettingsDiff.json';
 import { normalizeCaptchaStyle } from '../Posting/CaptchaStyles';
 import News from '../Miscellaneous/News';
+import Sync from '../Miscellaneous/Sync';
 
 export type StyleVariant = 'sfw' | 'nsfw';
 
@@ -412,9 +414,8 @@ var Settings: any = {
       , SettingsPage()));
     const settingsWindow = $('#fourchanx-settings', dialog) as HTMLDivElement;
 
-    $.on($('.export', dialog), 'click', e => { e.preventDefault(); Settings.export(); Settings.closeFooterActions(); });
-    $.on($('.import', dialog), 'click', e => { e.preventDefault(); Settings.import.call(e.currentTarget); Settings.closeFooterActions(); });
-    $.on($('.reset',  dialog), 'click', e => { e.preventDefault(); Settings.reset(); Settings.closeFooterActions(); });
+    $.on($('.backup-open', dialog), 'click', e => { e.preventDefault(); Settings.openBackupPopup(); Settings.closeFooterActions(); });
+    $.on($('.sync-open', dialog), 'click', e => { e.preventDefault(); Settings.openSyncPopup(); Settings.closeFooterActions(); });
     $.on($('input[type=file]', dialog), 'change', Settings.onImport);
     $.on($('.settings-search input', dialog), 'input', Settings.onSearchInput);
     $.on($('.expand-all',   dialog), 'click', e => { e.preventDefault(); Settings.toggleAllDetails(true); });
@@ -2924,12 +2925,22 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       if (extraSolver) { solverChoices.push([extraSolver.id, extraSolver.label]); }
       const solverInfo = optionList([
         ['off', 'Off', 'you pick every answer yourself'],
-        ['cloud', 'Cloud', 'our smartest model, Merlin, runs on our server, nothing to install'],
+        ['cloud', 'Cloud', 'our smartest model, runs on our server, nothing to install'],
         ['browser', 'Browser', 'solved on your device: faster, no limits, needs the engine below'],
         ...(extraSolver ? [[extraSolver.id, extraSolver.label, 'extra solver for testing']] as [string, string, string][] : []),
       ]);
       solverInfo.list.classList.add('single');
-      const markSolver = (v: string) => { solverInfo.mark(v); solverInfo.list.hidden = v === 'off'; };
+      const cloudText = solverInfo.list.querySelector<HTMLElement>('[data-value="cloud"] > span');
+      const cloudChip = $.el('span', { className: 'captcha-model-chip', hidden: true });
+      if (cloudText) { $.add(cloudText, [$.tn(' '), cloudChip]); }
+      let cloudChipAsked = false;
+      const markSolver = (v: string) => {
+        solverInfo.mark(v);
+        solverInfo.list.hidden = v === 'off';
+        if (v !== 'cloud' || cloudChipAsked) { return; }
+        cloudChipAsked = true;
+        cloudModelName().then((name) => { if (name) { cloudChip.textContent = name; cloudChip.hidden = false; } });
+      };
       for (const [value, text] of solverChoices) {
         const radio = $.el('input', { type: 'radio', name: 'Captcha Solver', value }) as HTMLInputElement;
         $.on(radio, 'change', $.cb.value);
@@ -4514,6 +4525,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
         ? ''
         : ` — you are editing the ${editing.toUpperCase()} variant, which is not currently applied`;
       variantHint.textContent = `Active variant: ${reason}${editingNote}.`;
+      ((section.closest('.section-styling') as HTMLElement | null) || section).dataset.editingOther = String(editing !== board);
     };
     const updateVariantTabsSelected = () => {
       const v = Settings.stylingEditingVariant || 'sfw';
@@ -4535,6 +4547,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
       const shortLabel = variant.toUpperCase();
       if (variantBar) variantBar.dataset.editingVariant = variant;
       stylingHost.dataset.editingVariant = variant;
+      stylingHost.dataset.editingOther = String(variant !== Settings.getBoardVariant());
       for (const detail of $$('details[data-variant-aware="true"]', section) as HTMLElement[]) {
         detail.dataset.variantLabel = shortLabel;
         const summaryText = $('.styling-section-summary-text', detail) as HTMLElement | null;
@@ -8435,8 +8448,8 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
     a.click();
   },
 
-  import(this: HTMLElement) {
-    $('input[type=file]', this.parentNode as Element).click();
+  import() {
+    ($('input[type=file]', Settings.dialog) as HTMLInputElement | null)?.click();
   },
 
   onImport(this: HTMLInputElement) {
@@ -8707,10 +8720,214 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
     Settings.impExpPicker = overlay;
   },
 
+  openCenteredPopup(title: string, className: string, fill: (body: HTMLElement) => void) {
+    if (!Settings.dialog) return;
+    Settings.closeImpExpPicker();
+    const overlay = $.el('div', { className: 'imp-exp-picker-overlay xt-center-overlay' }) as HTMLDivElement;
+    const picker = $.el('div', { className: `imp-exp-picker dialog xt-center-popup ${className}` }) as HTMLDivElement;
+    $.add(overlay, picker);
+    $.add(picker, $.el('h3', { className: 'imp-exp-picker-title', textContent: title }));
+    const body = $.el('div') as HTMLDivElement;
+    $.add(picker, body);
+    fill(body);
+    const buttons = $.el('div', { className: 'imp-exp-picker-buttons' }) as HTMLDivElement;
+    const closeBtn = $.el('button', { type: 'button', textContent: 'Close' }) as HTMLButtonElement;
+    $.add(buttons, closeBtn);
+    $.add(picker, buttons);
+    const close = () => Settings.closeImpExpPicker();
+    $.on(closeBtn, 'click', close);
+    $.on(overlay, 'click', e => {
+      if (e.target === overlay) close();
+    });
+    const settingsWindow = $('#fourchanx-settings', Settings.dialog) as HTMLElement | null;
+    const place = () => {
+      const r = settingsWindow?.getBoundingClientRect();
+      if (!r?.width) return;
+      picker.style.top = `${r.top + r.height / 2}px`;
+      picker.style.left = `${r.left + r.width / 2}px`;
+      picker.style.maxHeight = `${Math.max(240, Math.min(r.height, window.innerHeight) - 24)}px`;
+    };
+    const onResize = () => {
+      if (!overlay.isConnected) { window.removeEventListener('resize', onResize); return; }
+      place();
+    };
+    place();
+    window.addEventListener('resize', onResize);
+    $.add(Settings.dialog, overlay);
+    Settings.impExpPicker = overlay;
+  },
+
+  openSyncPopup() {
+    Settings.openCenteredPopup('Sync', 'xt-sync-popup', (body: HTMLElement) => Sync.render(body));
+  },
+
+  openBackupPopup() {
+    Settings.openCenteredPopup('Backup', 'xt-backup-popup', (body: HTMLElement) => {
+      const button = (text: string, onClick: () => void) => {
+        const btn = $.el('button', { type: 'button', textContent: text }) as HTMLButtonElement;
+        $.on(btn, 'click', onClick);
+        return btn;
+      };
+      const files = $.el('div', { className: 'xt-backup-row' });
+      $.add(files, [
+        button('Export…', () => Settings.export()),
+        button('Import…', () => { Settings.closeImpExpPicker(); Settings.import(); }),
+      ]);
+      const reset = $.el('div', { className: 'xt-backup-row xt-backup-danger' });
+      $.add(reset, [
+        button('Reset Settings', () => { Settings.closeImpExpPicker(); Settings.reset(); }),
+        $.el('span', { className: 'xt-backup-note', textContent: 'Wipes every neXT setting in this browser.' }),
+      ]);
+      $.add(body, [
+        $.el('p', { className: 'xt-backup-text', textContent: 'Save your settings to a file, or load them from one. You can choose which groups to include.' }),
+        files,
+        reset,
+      ]);
+    });
+  },
+
   closeImpExpPicker() {
     if (!Settings.impExpPicker) return;
     $.rm(Settings.impExpPicker);
     Settings.impExpPicker = null;
+  },
+
+  migrations(data: Record<string, any>, set: (key: string, value: any) => any): Array<{ since: string; run: () => void }> {
+    return [
+      { since: '1.0.4', run: () => {
+        // Seed SFW/NSFW siblings from each legacy styling value, once. Idempotent:
+        // skipped per-key as soon as a sibling already exists.
+        for (const k of styleVariantKeys) {
+          const legacy = data[k];
+          if (legacy === undefined) continue;
+          if (data[`${k} SFW`] === undefined) set(`${k} SFW`, legacy);
+          if (data[`${k} NSFW`] === undefined) set(`${k} NSFW`, legacy);
+        }
+      } },
+      { since: '1.0.5', run: () => {
+        if (data['Spoiler Mode'] === undefined && (data['Remove Spoilers'] !== undefined || data['Reveal Spoilers'] !== undefined)) {
+          set('Spoiler Mode', data['Remove Spoilers'] ? 'remove' : (data['Reveal Spoilers'] ? 'reveal' : 'default'));
+        }
+      } },
+      { since: '1.0.8', run: () => {
+        for (const variant of ['SFW', 'NSFW']) {
+          const legacyWidth = data[`Highlight Edge Width ${variant}`] ?? data['Highlight Edge Width'];
+          if (legacyWidth === undefined) continue;
+          if (data[`Thread Highlight Edge Width ${variant}`] === undefined) set(`Thread Highlight Edge Width ${variant}`, legacyWidth);
+          if (data[`Catalog Highlight Border Width ${variant}`] === undefined) set(`Catalog Highlight Border Width ${variant}`, legacyWidth);
+        }
+      } },
+      { since: '1.1.0', run: () => {
+        // Per-state widths were split out of the single section width; seed each
+        // from the section value so existing looks carry over until customized.
+        for (const variant of ['SFW', 'NSFW']) {
+          const threadShared = data[`Thread Highlight Edge Width ${variant}`] ?? data['Thread Highlight Edge Width'] ?? 3;
+          for (const k of ['Highlight Own Edge Width', 'Highlight You Edge Width', 'Highlight Ghost Edge Width']) {
+            if (data[`${k} ${variant}`] === undefined) set(`${k} ${variant}`, threadShared);
+          }
+          const catalogShared = data[`Catalog Highlight Border Width ${variant}`] ?? data['Catalog Highlight Border Width'] ?? 3;
+          for (const k of ['Catalog Highlight Own Border Width', 'Catalog Highlight Watched Border Width']) {
+            if (data[`${k} ${variant}`] === undefined) set(`${k} ${variant}`, catalogShared);
+          }
+        }
+      } },
+      { since: '1.1.0', run: () => {
+        // The "edge only" / "border only" toggles were replaced by inverted
+        // "background" toggles: the colored edge is now the always-on default, and
+        // checking the box adds the background fill. Migrate users who explicitly
+        // set the old toggle by inverting their stored value. When the old key is
+        // undefined the user was on the edge-only default (old default was true) and
+        // never touched it, so they keep edge mode (background off) to match the
+        // current fresh-install default -- previously this defaulted to true and
+        // wrongly flipped every edge-mode user to background fill on update.
+        // Idempotent: only seeds keys not already present.
+        for (const [oldKey, newKey] of [
+          ['Highlight Own Edge Only', 'Highlight Own Background'],
+          ['Highlight You Edge Only', 'Highlight You Background'],
+          ['Highlight Ghost Edge Only', 'Highlight Ghost Background'],
+        ]) {
+          if (data[newKey] === undefined) {
+            set(newKey, data[oldKey] !== undefined ? !data[oldKey] : false);
+          }
+        }
+        // Catalog border-only toggles are per-variant (SFW/NSFW). Only seed when the
+        // user actually stored a value; otherwise the new `false` default already
+        // matches the old border-only default, so reads fall through to it.
+        for (const [oldKey, newKey] of [
+          ['Catalog Highlight Own Border Only', 'Catalog Highlight Own Background'],
+          ['Catalog Highlight Watched Border Only', 'Catalog Highlight Watched Background'],
+        ]) {
+          for (const variant of ['SFW', 'NSFW']) {
+            const old = data[`${oldKey} ${variant}`] ?? data[oldKey];
+            if (old !== undefined && data[`${newKey} ${variant}`] === undefined) {
+              set(`${newKey} ${variant}`, !old);
+            }
+          }
+        }
+      } },
+      { since: '1.1.0', run: () => {
+        // Highlight text coloring moved from an "Auto text" checkbox to a
+        // Defaults/Auto/Manual dropdown that defaults to Defaults (theme colors).
+        // Preserve users who had set manual highlight text colors by switching
+        // those rows to Manual; everyone else lands on Defaults.
+        const highlightTextTypes: Array<[string, string[]]> = [
+          ['Highlight Own Text Mode', ['Highlight Own Text Color', 'Highlight Own Link Color', 'Highlight Own Quote Color', 'Highlight Own Dead Link Color']],
+          ['Highlight You Text Mode', ['Highlight You Text Color', 'Highlight You Link Color', 'Highlight You Quote Color', 'Highlight You Dead Link Color']],
+          ['Highlight Ghost Text Mode', ['Highlight Ghost Text Color', 'Highlight Ghost Link Color', 'Highlight Ghost Quote Color', 'Highlight Ghost Dead Link Color']],
+          ['Catalog Highlight Own Text Mode', ['Catalog Highlight Own Text Color', 'Catalog Highlight Own Subject Color', 'Catalog Highlight Own Link Color', 'Catalog Highlight Own Quote Color', 'Catalog Highlight Own Dead Link Color']],
+          ['Catalog Highlight Watched Text Mode', ['Catalog Highlight Watched Text Color', 'Catalog Highlight Watched Subject Color', 'Catalog Highlight Watched Link Color', 'Catalog Highlight Watched Quote Color', 'Catalog Highlight Watched Dead Link Color']],
+        ];
+        for (const [legacyKey, modeBase] of [
+          ['Highlight Own Text Auto', 'Highlight Own Text Mode'],
+          ['Highlight You Text Auto', 'Highlight You Text Mode'],
+          ['Highlight Ghost Text Auto', 'Highlight Ghost Text Mode'],
+        ] as const) {
+          if (data[legacyKey] !== undefined && data[modeBase] === undefined) {
+            set(modeBase, data[legacyKey] ? 'auto' : 'manual');
+          }
+        }
+        if (data['Scroll Marker Match Highlights'] !== undefined) {
+          for (const key of [
+            'Scroll Marker Own Match Highlight',
+            'Scroll Marker You Match Highlight',
+            'Scroll Marker Ghost Match Highlight',
+          ]) {
+            if (data[key] === undefined) set(key, !!data['Scroll Marker Match Highlights']);
+          }
+        }
+        for (const variant of ['SFW', 'NSFW']) {
+          for (const [modeBase, colorBases] of highlightTextTypes) {
+            const modeKey = `${modeBase} ${variant}`;
+            if (data[modeKey] !== undefined) continue;
+            const hasManual = colorBases.some(c => {
+              const v = data[`${c} ${variant}`];
+              return typeof v === 'string' && v !== '';
+            });
+            if (hasManual) set(modeKey, 'manual');
+          }
+        }
+      } },
+      { since: '1.1.2', run: () => {
+        // "Remember QR State" was renamed to "QR Drafts" when drafts went per-thread.
+        // Carry the user's existing toggle over. Idempotent: only seeds when unset.
+        if (data['QR Drafts'] === undefined && data['Remember QR State'] !== undefined) {
+          set('QR Drafts', data['Remember QR State']);
+        }
+        if (data['Dump List Remove File First'] === undefined) {
+          if (data['QR Remove Button Clears File First'] !== undefined) {
+            set('Dump List Remove File First', data['QR Remove Button Clears File First']);
+          } else if (data['QR Thumbnail Remove File First'] !== undefined) {
+            set('Dump List Remove File First', data['QR Thumbnail Remove File First']);
+          }
+        }
+      } },
+      { since: '1.2.7.7', run: () => {
+        if (data['Enhanced Captcha'] === undefined) {
+          const legacyGrid = data['Captcha Grid'] ?? data['Stacked TCaptcha'];
+          if (legacyGrid !== undefined) { set('Enhanced Captcha', legacyGrid); }
+        }
+      } },
+    ];
   },
 
   upgrade(data: Record<string, any>, version: string) {
@@ -8723,7 +8940,6 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
         version = JSON.parse(version);
       } catch (error) {}
     }
-    const compareString = version.replace(/^XT /i, '').replace(/\d+/g, x => x.padStart(5, '0'));
     if (corrupted) {
       for (key in data) {
         val = data[key];
@@ -8735,174 +8951,7 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
         }
       }
     }
-    if (compareString < '00001.00014.00016.00001') {
-      if (data['archiveLists'] != null) {
-        set('archiveLists', data['archiveLists'].replace('https://mayhemydg.github.io/archives.json/archives.json', 'https://nstepien.github.io/archives.json/archives.json'));
-      }
-    }
-    if (compareString < '00001.00014.00016.00007') {
-      if (data['sauces'] != null) {
-        set('sauces', data['sauces'].replace(
-          /https:\/\/www\.deviantart\.com\/gallery\/#\/d%\$1%\$2;regexp:\/\^\\w\+_by_\\w\+\[_-\]d\(\[\\da-z\]\{6\}\)\\b\|\^d\(\[\\da-z\]\{6\}\)-\[\\da-z\]\{8\}-\//g,
-          'javascript:void(open("https://www.deviantart.com/"+%$1.replace(/_/g,"-")+"/art/"+parseInt(%$2,36)));regexp:/^\\w+_by_(\\w+)[_-]d([\\da-z]{6})\\b/'
-        ).replace(
-          /\/\/imgops\.com\/%URL/g,
-          '//imgops.com/start?url=%URL'
-        )
-        );
-      }
-    }
-    if (compareString < '00001.00014.00017.00002') {
-      if (data['jsWhitelist'] != null && !data['jsWhitelist'].includes('hcaptcha.com')) {
-        set('jsWhitelist', data['jsWhitelist'] + '\n\nhttps://hcaptcha.com\nhttps://*.hcaptcha.com');
-      }
-    }
-    if (compareString < '00001.00014.00020.00004') {
-      if (data['archiveLists'] != null) {
-        set('archiveLists', data['archiveLists'].replace('https://nstepien.github.io/archives.json/archives.json', 'https://4chenz.github.io/archives.json/archives.json'));
-      }
-    }
-    if (compareString < '00001.00014.00022.00003') {
-      if (data['sauces']) {
-        set('sauces', data['sauces'].replace(/^#?\s*https:\/\/www\.google\.com\/searchbyimage\?image_url=%(IMG|T?URL)&safe=off(?=$|;)/mg, 'https://www.google.com/searchbyimage?sbisrc=4chanx&image_url=%$1&safe=off'));
-        if (compareString === '00001.00014.00022.00002' && !/\bsbisrc=/.test(data['sauces'])) {
-          set('sauces', data['sauces'].replace(/^#?\s*https:\/\/lens\.google\.com\/uploadbyurl\?url=%(IMG|T?URL)(?=$|;)/m, 'https://www.google.com/searchbyimage?sbisrc=4chanx&image_url=%$1&safe=off'));
-        }
-      }
-    }
-    if (compareString < '00002.00003.00001.00000') {
-      if (data['boardnav']) {
-        set('boardnav', data['boardnav'].replace(
-          '[external-text:"FAQ","4chan-neXT"]',
-          `[external-text:"FAQ","${meta.faq}"]`
-        ));
-      }
-    }
-    if (compareString < '00002.00003.00006.00000' && data['RelativeTime'] === undefined && data['Relative Post Dates'] !== undefined) {
-      set('RelativeTime', data['Relative Post Dates'] ? (data['Relative Date Title'] ? 'Hover' : 'Show') : 'No');
-    }
-    if (data['Spoiler Mode'] === undefined && (data['Remove Spoilers'] !== undefined || data['Reveal Spoilers'] !== undefined)) {
-      set('Spoiler Mode', data['Remove Spoilers'] ? 'remove' : (data['Reveal Spoilers'] ? 'reveal' : 'default'));
-    }
-    // "Remember QR State" was renamed to "QR Drafts" when drafts went per-thread.
-    // Carry the user's existing toggle over. Idempotent: only seeds when unset.
-    if (data['QR Drafts'] === undefined && data['Remember QR State'] !== undefined) {
-      set('QR Drafts', data['Remember QR State']);
-    }
-    if (data['Dump List Remove File First'] === undefined) {
-      if (data['QR Remove Button Clears File First'] !== undefined) {
-        set('Dump List Remove File First', data['QR Remove Button Clears File First']);
-      } else if (data['QR Thumbnail Remove File First'] !== undefined) {
-        set('Dump List Remove File First', data['QR Thumbnail Remove File First']);
-      }
-    }
-    if (compareString === '00002.00009.00000.00000') {
-      set('XEmbedder', data['Embed Tweets inline with fxTwitter'] ? 'fxt' : 'tf');
-      set('fxtMaxReplies', data['Resolve Tweet Replies'] ? (data['Resolve all Tweet Replies'] ? 100 : 1) : 0);
-      set('fxtLang', data['Translate non-English Tweets to English'] ? 'en' : '');
-    }
-    if (data['Enhanced Captcha'] === undefined) {
-      const legacyGrid = data['Captcha Grid'] ?? data['Stacked TCaptcha'];
-      if (legacyGrid !== undefined) { set('Enhanced Captcha', legacyGrid); }
-    }
-    // Seed SFW/NSFW siblings from each legacy styling value, once. Idempotent:
-    // skipped per-key as soon as a sibling already exists.
-    for (const k of styleVariantKeys) {
-      const legacy = data[k];
-      if (legacy === undefined) continue;
-      if (data[`${k} SFW`] === undefined) set(`${k} SFW`, legacy);
-      if (data[`${k} NSFW`] === undefined) set(`${k} NSFW`, legacy);
-    }
-    for (const variant of ['SFW', 'NSFW']) {
-      const legacyWidth = data[`Highlight Edge Width ${variant}`] ?? data['Highlight Edge Width'];
-      if (legacyWidth === undefined) continue;
-      if (data[`Thread Highlight Edge Width ${variant}`] === undefined) set(`Thread Highlight Edge Width ${variant}`, legacyWidth);
-      if (data[`Catalog Highlight Border Width ${variant}`] === undefined) set(`Catalog Highlight Border Width ${variant}`, legacyWidth);
-    }
-    // Per-state widths were split out of the single section width; seed each
-    // from the section value so existing looks carry over until customized.
-    for (const variant of ['SFW', 'NSFW']) {
-      const threadShared = data[`Thread Highlight Edge Width ${variant}`] ?? data['Thread Highlight Edge Width'] ?? 3;
-      for (const k of ['Highlight Own Edge Width', 'Highlight You Edge Width', 'Highlight Ghost Edge Width']) {
-        if (data[`${k} ${variant}`] === undefined) set(`${k} ${variant}`, threadShared);
-      }
-      const catalogShared = data[`Catalog Highlight Border Width ${variant}`] ?? data['Catalog Highlight Border Width'] ?? 3;
-      for (const k of ['Catalog Highlight Own Border Width', 'Catalog Highlight Watched Border Width']) {
-        if (data[`${k} ${variant}`] === undefined) set(`${k} ${variant}`, catalogShared);
-      }
-    }
-    // The "edge only" / "border only" toggles were replaced by inverted
-    // "background" toggles: the colored edge is now the always-on default, and
-    // checking the box adds the background fill. Migrate users who explicitly
-    // set the old toggle by inverting their stored value. When the old key is
-    // undefined the user was on the edge-only default (old default was true) and
-    // never touched it, so they keep edge mode (background off) to match the
-    // current fresh-install default -- previously this defaulted to true and
-    // wrongly flipped every edge-mode user to background fill on update.
-    // Idempotent: only seeds keys not already present.
-    for (const [oldKey, newKey] of [
-      ['Highlight Own Edge Only', 'Highlight Own Background'],
-      ['Highlight You Edge Only', 'Highlight You Background'],
-      ['Highlight Ghost Edge Only', 'Highlight Ghost Background'],
-    ]) {
-      if (data[newKey] === undefined) {
-        set(newKey, data[oldKey] !== undefined ? !data[oldKey] : false);
-      }
-    }
-    // Catalog border-only toggles are per-variant (SFW/NSFW). Only seed when the
-    // user actually stored a value; otherwise the new `false` default already
-    // matches the old border-only default, so reads fall through to it.
-    for (const [oldKey, newKey] of [
-      ['Catalog Highlight Own Border Only', 'Catalog Highlight Own Background'],
-      ['Catalog Highlight Watched Border Only', 'Catalog Highlight Watched Background'],
-    ]) {
-      for (const variant of ['SFW', 'NSFW']) {
-        const old = data[`${oldKey} ${variant}`] ?? data[oldKey];
-        if (old !== undefined && data[`${newKey} ${variant}`] === undefined) {
-          set(`${newKey} ${variant}`, !old);
-        }
-      }
-    }
-    // Highlight text coloring moved from an "Auto text" checkbox to a
-    // Defaults/Auto/Manual dropdown that defaults to Defaults (theme colors).
-    // Preserve users who had set manual highlight text colors by switching
-    // those rows to Manual; everyone else lands on Defaults.
-    const highlightTextTypes: Array<[string, string[]]> = [
-      ['Highlight Own Text Mode', ['Highlight Own Text Color', 'Highlight Own Link Color', 'Highlight Own Quote Color', 'Highlight Own Dead Link Color']],
-      ['Highlight You Text Mode', ['Highlight You Text Color', 'Highlight You Link Color', 'Highlight You Quote Color', 'Highlight You Dead Link Color']],
-      ['Highlight Ghost Text Mode', ['Highlight Ghost Text Color', 'Highlight Ghost Link Color', 'Highlight Ghost Quote Color', 'Highlight Ghost Dead Link Color']],
-      ['Catalog Highlight Own Text Mode', ['Catalog Highlight Own Text Color', 'Catalog Highlight Own Subject Color', 'Catalog Highlight Own Link Color', 'Catalog Highlight Own Quote Color', 'Catalog Highlight Own Dead Link Color']],
-      ['Catalog Highlight Watched Text Mode', ['Catalog Highlight Watched Text Color', 'Catalog Highlight Watched Subject Color', 'Catalog Highlight Watched Link Color', 'Catalog Highlight Watched Quote Color', 'Catalog Highlight Watched Dead Link Color']],
-    ];
-    for (const [legacyKey, modeBase] of [
-      ['Highlight Own Text Auto', 'Highlight Own Text Mode'],
-      ['Highlight You Text Auto', 'Highlight You Text Mode'],
-      ['Highlight Ghost Text Auto', 'Highlight Ghost Text Mode'],
-    ] as const) {
-      if (data[legacyKey] !== undefined && data[modeBase] === undefined) {
-        set(modeBase, data[legacyKey] ? 'auto' : 'manual');
-      }
-    }
-    if (data['Scroll Marker Match Highlights'] !== undefined) {
-      for (const key of [
-        'Scroll Marker Own Match Highlight',
-        'Scroll Marker You Match Highlight',
-        'Scroll Marker Ghost Match Highlight',
-      ]) {
-        if (data[key] === undefined) set(key, !!data['Scroll Marker Match Highlights']);
-      }
-    }
-    for (const variant of ['SFW', 'NSFW']) {
-      for (const [modeBase, colorBases] of highlightTextTypes) {
-        const modeKey = `${modeBase} ${variant}`;
-        if (data[modeKey] !== undefined) continue;
-        const hasManual = colorBases.some(c => {
-          const v = data[`${c} ${variant}`];
-          return typeof v === 'string' && v !== '';
-        });
-        if (hasManual) set(modeKey, 'manual');
-      }
-    }
+    for (const migration of Settings.migrations(data, set)) migration.run();
     return changes;
   },
 
@@ -9653,8 +9702,9 @@ Enable it on boards.${location.hostname.split('.')[1]}.org in your browser's pri
     mask = mask | (({ no: 4, only: 8 } as Record<string, number>)[file] || 0);
 
     const noti = /(?:^|;)\s*notify/.test(filter);
+    const watch = /(?:^|;)\s*watch(?:[;:]|$)/.test(filter);
     const hl = /(?:^|;)\s*highlight/.test(filter);
-    const hide = !(hl || noti);
+    const hide = !(hl || noti || watch);
 
     const keys = (key === 'general')
       ? (filter.match(/(?:^|;)\s*type:([^;]*)/)?.[1].split(',') || ['subject', 'name', 'filename', 'comment'])

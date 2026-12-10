@@ -1,5 +1,15 @@
 ## 4chan-neXT changelog
 
+### 1.2.7.9 (2026-12-09)
+
+- New Sync button in the settings footer: keep your settings, watched threads, your posts, hidden posts and read position the same on all your devices. Everything is encrypted in your browser before it is uploaded.
+- New `watch` filter option: add `watch` to a filter and any thread whose opening post matches it is added to the Thread Watcher automatically.
+- Thread Watcher sorting can now be set to Ascending or Descending.
+- Export, Import and Reset Settings are now under Backup in the settings footer.
+- Fixed the Index and Reply Navigation arrows needing two clicks after sitting idle. [#33](https://github.com/cercos/4chan-neXT/issues/33)
+- Fixed a dragged thread landing in the wrong spot with manual sort in the Thread Watcher.
+- Fixed captcha errors showing twice.
+
 ### 1.2.7.8 (2026-12-05)
 
 - New News page in settings with neXT news and announcements. You can turn off checking for news.

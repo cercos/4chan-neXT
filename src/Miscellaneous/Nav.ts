@@ -89,7 +89,7 @@ var Nav = {
     span.addEventListener('click', function(e) {
       if (suppressClick) {
         suppressClick = false;
-      } else if ($.hasClass(span, 'navlinks-docked')) {
+      } else if ($.hasClass(span, 'navlinks-docked') && doc.classList.contains('xt-mobile')) {
         $.rmClass(span, 'navlinks-docked');
         restartIdle();
       } else {
